@@ -17,3 +17,9 @@ Baseline on Node 24.18.0 passed both compilers and all six starter tests. Work o
 ## Remaining verification
 
 Prioritize exchange/session semantics before adding stock symbols. Exercise long-running live streams with overlapping snapshots and high-rate late events. Expand browser assertions for edge paging, analytical markers and exports. Verify physical touch gestures and screen-reader navigation before broad rollout.
+
+## Market comparison milestone
+
+1. Verified aligned returns and shared subscription lifecycle in the Node suite.
+2. Linked comparison, correlation and activity. Checked desktop and emulated mobile interaction.
+3. Verified hosted simulation isolation and local live mode. Recorded the walkthrough and updated benchmarks.

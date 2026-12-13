@@ -1,5 +1,5 @@
 import { SeriesStore } from "../dist/core/index.js";
-export const symbols = ["BTC/USD", "ETH/USD", "BTC/EUR"];
+export const symbols = ["BTC/USD", "ETH/USD", "SOL/USD", "BTC/EUR"];
 export const periods = {
   "1m": "1min",
   "5m": "5min",

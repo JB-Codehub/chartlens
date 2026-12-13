@@ -1,32 +1,57 @@
 import { intervals, bucket } from "../dist/core/index.js";
+function price(s, i) {
+  const [base, phase] = {
+    "BTC/USD": [65000, 0],
+    "ETH/USD": [3200, 2],
+    "SOL/USD": [155, 4],
+    "BTC/EUR": [57000, 0],
+  }[s];
+  return (
+    base *
+    (1 +
+      0.009 * Math.sin(i / 23 + phase) +
+      0.004 * Math.cos(i / 6) +
+      0.002 * Math.sin(i * 19) +
+      0.003 * Math.sin(i * (0.69 + phase * 0.1) + phase) +
+      0.001 * Math.sin(i * 1.3))
+  );
+}
 export function simulation() {
   let now = bucket(Date.now(), 60000),
     online = true,
-    notify = () => {},
-    inject = (kind) => {};
-  function price(s, i) {
-    const base = { "BTC/USD": 65000, "ETH/USD": 3200, "BTC/EUR": 57000 }[s];
-    return (
-      base *
-      (1 +
-        0.009 * Math.sin(i / 23) +
-        0.004 * Math.cos(i / 6) +
-        0.002 * Math.sin(i * 19) +
-        0.001 * Math.sin(i * 1.3))
-    );
+    speed = 1,
+    timer;
+  const clients = new Set();
+  function broadcast(kind) {
+    for (const { symbol, tick } of clients) {
+      const i = now / 60000,
+        e = { symbol, time: now + 59999, price: price(symbol, i) };
+      if (kind === "minute")
+        tick({ ...e, time: now, price: price(symbol, i - 1) });
+      if (kind !== "correction") tick(e);
+      if (kind === "duplicate") tick(e);
+      if (kind === "late")
+        tick({ ...e, time: now + 15000, price: e.price * 0.999 });
+      if (kind === "correction")
+        tick({ ...e, time: now + 45000, price: e.price * 1.01 });
+    }
   }
   return {
+    clock: () => now,
     inject(kind) {
-      inject(kind);
+      if (!online) return;
+      if (kind === "speed") speed = speed === 1 ? 10 : 1;
+      else if (kind === "gap") now += 60000;
+      else broadcast(kind);
     },
     connect(v) {
       online = v;
-      notify(v ? "connected" : "reconnecting");
+      for (const c of clients) c.state(v ? "connected" : "reconnecting");
     },
     async history(s, p, signal, end = now, limit = 300) {
       const step = intervals[p],
-        last = bucket(Math.min(now, end), step);
-      const rows = [];
+        last = bucket(Math.min(now, end), step),
+        rows = [];
       for (
         let t = last - (limit - 1) * step;
         t <= Math.min(last + step - 1, now);
@@ -51,48 +76,20 @@ export function simulation() {
       }
       return rows;
     },
-    subscribe(s, tick, state) {
-      notify = state;
-      online = true;
-      state("connected");
-      let speed = 1;
-      inject = (kind) => {
-        if (!online) return;
-        const e = {
-          symbol: s,
-          time: now + 59999,
-          price: price(s, now / 60000),
-        };
-        if (kind === "duplicate") {
-          tick(e);
-          tick(e);
-        }
-        if (kind === "late") {
-          tick(e);
-          tick({ ...e, time: now + 15000, price: e.price * 0.999 });
-        }
-        if (kind === "gap") {
-          now += 60000;
-        }
-        if (kind === "correction") {
-          tick({ ...e, time: now + 45000, price: e.price * 1.01 });
-        }
-        if (kind === "speed") speed = speed === 1 ? 10 : 1;
-      };
-      const timer = setInterval(() => {
-        for (let j = 0; j < speed; j++) {
-          now += 60000;
-          if (online) {
-            const i = now / 60000;
-            tick({ symbol: s, time: now, price: price(s, i - 1) });
-            tick({ symbol: s, time: now + 59999, price: price(s, i) });
+    subscribe(symbol, tick, state) {
+      const client = { symbol, tick, state };
+      clients.add(client);
+      state(online ? "connected" : "reconnecting");
+      if (clients.size === 1)
+        timer = setInterval(() => {
+          for (let j = 0; j < speed; j++) {
+            now += 60000;
+            if (online) broadcast("minute");
           }
-        }
-      }, 1000);
+        }, 1000);
       return () => {
-        clearInterval(timer);
-        notify = () => {};
-        inject = () => {};
+        clients.delete(client);
+        if (!clients.size) clearInterval(timer);
       };
     },
   };

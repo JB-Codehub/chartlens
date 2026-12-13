@@ -4,7 +4,11 @@ const el = (id) => document.getElementById(id),
   sim = simulation();
 const symbols = await fetch("/api/symbols").then((r) => r.json());
 const config = await fetch("/api/health").then((r) => r.json());
-let chart, timer;
+import { markets } from "./markets.js";
+const feeds = config.hosted
+  ? { Simulated: sim }
+  : { Simulated: sim, Live: proxyFeed() };
+let chart, timer, closeMarkets;
 function create() {
   if (chart) return;
   chart = createChart(el("chart"), {
@@ -13,8 +17,9 @@ function create() {
     capacity: 100000,
     symbols,
     symbol: config.defaults?.symbol ?? symbols[0],
-    feeds: { Simulated: sim, Live: proxyFeed() },
+    feeds,
   });
+  closeMarkets = markets(chart, feeds);
   timer = setInterval(() => {
     if (document.querySelector("details").open)
       document.querySelector("pre").textContent = JSON.stringify(
@@ -26,6 +31,9 @@ function create() {
 }
 function destroy() {
   clearInterval(timer);
+  closeMarkets?.();
+  closeMarkets = undefined;
+  el("mode").textContent = "Chart closed";
   chart?.destroy();
   chart = null;
 }
@@ -48,4 +56,7 @@ for (const [kind, label] of Object.entries({
   document.querySelector("pre").before(button);
 }
 window.addEventListener("pagehide", destroy);
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted) create();
+});
 create();

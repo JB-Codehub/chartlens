@@ -37,6 +37,26 @@ try {
     chart.getByRole("button", { name, exact: true }).click();
   assert.equal((await page.request.get(url + "/.env")).status(), 404);
   assert.equal(await chart.locator("output").textContent(), "connected");
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll("#activity strong").length === 3 &&
+      [...document.querySelectorAll("#activity strong")].every((n) =>
+        n.textContent.includes("%"),
+      ),
+  );
+  await page.locator("#window").selectOption("30");
+  await page.getByRole("button", { name: "Compare BTC and ETH" }).click();
+  await page.waitForFunction(
+    () => document.querySelectorAll("#legend [aria-pressed=true]").length === 2,
+  );
+  assert.match(await page.locator("#pairs").textContent(), /60\/60/);
+  await page.locator("#legend button").last().click();
+  await page.locator("#activity button").last().click();
+  assert.equal(
+    await chart.getByLabel("Symbol", { exact: true }).inputValue(),
+    "SOL/USD",
+  );
+  await select("Symbol", "BTC/USD");
   if (process.argv.includes("--live")) {
     await select("Source", "Live");
     await page.waitForFunction(
@@ -124,6 +144,7 @@ try {
       "connected",
   );
   await click("Replay history");
+  assert.equal(await page.locator("#markets").isVisible(), false);
   await click("Step replay");
   await click("End replay");
   if (process.argv.includes("--bench"))
@@ -131,6 +152,12 @@ try {
   await page.setViewportSize({ width: 390, height: 750 });
   if (process.argv.includes("--preview"))
     await page.screenshot({ path: "mobile-preview.png" });
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+    true,
+  );
   await canvas.tap({ position: { x: 100, y: 100 } });
   const touch = await page.context().newCDPSession(page);
   const box = await canvas.boundingBox();
@@ -145,6 +172,8 @@ try {
   await click("Fullscreen");
   await page.waitForFunction(() => !!document.fullscreenElement);
   await page.evaluate(() => document.exitFullscreen());
+  if (!(await page.locator("details[open]").count()))
+    await page.click("summary");
   await page.click("#destroy");
   assert.equal(await chart.locator("canvas").count(), 0);
   await page.click("#reset");

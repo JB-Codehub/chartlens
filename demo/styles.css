@@ -1,0 +1,244 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: dark;
+  --line: #243247;
+  --muted: #a0b1c8;
+  --accent: #57debf;
+}
+body {
+  margin: auto;
+  padding: 0 clamp(10px, 2.5vw, 44px) 28px;
+  background: #080f1b;
+  color: #eef4fc;
+  font: 14px system-ui;
+  font-variant-numeric: tabular-nums;
+  max-width: 1680px;
+}
+header,
+.strip,
+#legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header {
+  height: 62px;
+}
+svg,
+a {
+  color: var(--accent);
+}
+a {
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: 21px;
+  letter-spacing: -0.8px;
+}
+h2 {
+  font-size: 18px;
+}
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+header span {
+  border-left: 1px solid var(--line);
+  padding-left: 14px;
+  color: var(--muted);
+}
+small,
+.strip,
+p,
+details {
+  color: var(--muted);
+  font-size: 13px;
+}
+header small,
+.strip a,
+#stamp {
+  margin-left: auto;
+}
+#chart,
+article {
+  background: #0c1423;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+#chart {
+  height: clamp(460px, 68dvh, 900px);
+}
+.strip {
+  min-height: 42px;
+}
+#markets {
+  margin-top: 12px;
+}
+#markets .strip {
+  margin-bottom: 8px;
+  color: inherit;
+}
+#cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(258px, 1fr) minmax(
+      240px,
+      0.95fr
+    );
+  gap: 14px;
+}
+article {
+  padding: 18px;
+  min-width: 0;
+}
+p {
+  margin: 5px 0 12px;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 154px;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+button,
+select {
+  background: #152237;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 7px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+button:hover:not(:disabled),
+select:hover,
+button:focus-visible {
+  outline: 1px solid var(--accent);
+}
+button:disabled {
+  cursor: default;
+}
+#legend {
+  gap: 5px;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+#legend button {
+  font-size: 12px;
+  background: none;
+  padding: 6px 4px;
+  border-color: transparent;
+  color: var(--ink);
+}
+#legend [aria-pressed="false"] {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+#matrix {
+  display: grid;
+  grid-template-columns: 40px repeat(3, 1fr);
+  gap: 4px;
+  align-items: center;
+  font-size: 12px;
+  text-align: center;
+  margin-bottom: 10px;
+}
+#matrix span {
+  color: var(--muted);
+}
+#matrix button {
+  height: 43px;
+  border: 0;
+}
+#matrix button[aria-pressed="true"] {
+  outline: 1px solid white;
+}
+#activity {
+  display: grid;
+  gap: 6px;
+}
+#activity button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 59px;
+  font-weight: 600;
+  padding: 12px;
+  border: 0;
+}
+#activity strong {
+  font-size: 18px;
+}
+#activity button[aria-current="true"] {
+  box-shadow: inset 3px 0 var(--accent);
+}
+details {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 18px;
+}
+summary {
+  cursor: pointer;
+}
+details button {
+  margin: 4px 6px 4px 0;
+}
+pre {
+  white-space: pre-wrap;
+}
+@media (max-width: 1000px) {
+  #cards {
+    grid-template-columns: 1fr 1fr;
+  }
+  #comparison {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 640px) {
+  #cards {
+    grid-template-columns: 1fr;
+  }
+  header span,
+  .strip > span {
+    display: none;
+  }
+  header {
+    height: 52px;
+    gap: 7px;
+  }
+  header small,
+  #stamp {
+    font-size: 11px;
+  }
+  h2 {
+    font-size: 15px;
+  }
+  .strip {
+    gap: 6px;
+  }
+  article {
+    padding: 14px;
+  }
+  #legend button {
+    min-height: 40px;
+  }
+  #chart {
+    height: 72svh;
+    min-height: 410px;
+  }
+  #markets {
+    margin-top: 0;
+  }
+}

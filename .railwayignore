@@ -1,0 +1,11 @@
+.env*
+.git
+dist
+node_modules
+Agents.md
+*.tgz
+docs
+tests
+ai-transcripts*
+*.mp4
+*.webm

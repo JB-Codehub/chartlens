@@ -2,102 +2,77 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>ChartLens · Market explorer</title>
-    <style>
-      body {
-        margin: auto;
-        padding: 0 3vw;
-        background: #070e1a;
-        color: #e5edff;
-        font: 14px system-ui;
-        max-width: 1600px;
-      }
-      header,
-      footer {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        flex-wrap: wrap;
-        padding: 16px 0;
-      }
-      h1 {
-        margin: 0;
-        font-size: 21px;
-        letter-spacing: -0.7px;
-      }
-      span {
-        color: #97aac6;
-      }
-      header svg {
-        color: #3ed4b0;
-      }
-      #chart {
-        height: clamp(410px, 77dvh, 1080px);
-        border: 1px solid #263650;
-        border-radius: 13px;
-        overflow: hidden;
-      }
-      button {
-        border: 1px solid #293a53;
-        border-radius: 7px;
-        color: inherit;
-        cursor: pointer;
-        padding: 8px;
-        background: #111e32;
-      }
-      button:hover {
-        background: #1c3051;
-      }
-      details {
-        color: #adbeda;
-      }
-      pre {
-        white-space: pre-wrap;
-      }
-      @media (max-width: 600px) {
-        body {
-          padding: 0 6px;
-        }
-        header,
-        footer {
-          gap: 6px;
-        }
-        header span {
-          font-size: 12px;
-        }
-      }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ChartLens · Crypto markets</title>
+    <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
     <header>
       <svg
         viewBox="0 0 32 32"
-        width="30"
-        height="30"
+        width="28"
+        height="28"
         fill="none"
         stroke="currentColor"
         stroke-width="2.6"
+        aria-hidden="true"
       >
         <circle cx="13" cy="13" r="11" />
         <path d="M21 21l9 9M6 16l5-6 4 4 5-6" />
       </svg>
       <h1>ChartLens</h1>
-      <span>Crypto markets &nbsp; / &nbsp; UTC</span>
+      <span>Crypto markets</span><small id="mode"></small>
     </header>
-    <div id="chart"></div>
-    <footer>
-      <button id="start">Restart feed</button><button id="stop">Pause</button
-      ><button id="destroy">Destroy chart</button
-      ><button id="reset">Create chart</button
-      ><span>Drag to pan · Scroll to zoom · Shift + drag to analyze</span>
-    </footer>
+    <main>
+      <div id="chart"></div>
+      <div class="strip">
+        <span>Drag to pan · Scroll to zoom · Shift + drag to analyze</span
+        ><a href="#markets">Compare markets ↓</a>
+      </div>
+      <section id="markets" aria-label="USD markets">
+        <div class="strip">
+          <h2>USD markets</h2>
+          <small id="stamp"></small
+          ><select id="window" aria-label="Comparison period">
+            <option value="15">15 min</option>
+            <option value="30">30 min</option>
+            <option value="60" selected>1 hour</option>
+            <option value="240">4 hours</option>
+          </select>
+        </div>
+        <div id="cards">
+          <article id="comparison">
+            <h3>Relative performance</h3>
+            <p>Indexed to 100 · <span id="cursor">Latest</span></p>
+            <canvas aria-label="Normalized prices over time"></canvas>
+            <div id="legend"></div>
+          </article>
+          <article>
+            <h3>Return correlation</h3>
+            <p>60 completed minutes · Pearson</p>
+            <div id="matrix"></div>
+            <small id="pairs">Select a pair to compare</small>
+          </article>
+          <article>
+            <h3>Market activity</h3>
+            <p>Change over the selected period</p>
+            <div id="activity"></div>
+          </article>
+        </div>
+        <p id="notice" role="status"></p>
+      </section>
+    </main>
     <details>
-      <summary>Diagnostics & simulation tests</summary>
+      <summary>Diagnostics &amp; simulation tests</summary>
       <p>
-        Fault injection runs only in Simulated mode. One simulated minute
-        advances every second.
+        Simulated time advances one minute per second. Test events only affect
+        simulated prices.
       </p>
+      <div>
+        <button id="start">Restart feed</button><button id="stop">Pause</button
+        ><button id="destroy">Destroy chart</button
+        ><button id="reset">Create chart</button>
+      </div>
       <button id="disconnect">Simulate disconnect</button
       ><button id="connect">Reconnect simulation</button>
       <pre></pre>

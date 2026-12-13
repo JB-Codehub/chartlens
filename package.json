@@ -23,7 +23,8 @@
     "dev": "npm run demo",
     "test:browser": "npm run build && node tests/browser.mjs",
     "probe": "node scripts/probe.mjs",
-    "demo": "npm run build && node scripts/serve.mjs"
+    "demo": "npm run build && node scripts/serve.mjs",
+    "start": "node scripts/serve.mjs"
   },
   "devDependencies": {
     "playwright": "1.61",

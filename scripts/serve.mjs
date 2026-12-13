@@ -8,8 +8,11 @@ import { stream } from "../server/stream.mjs";
 try {
   loadEnvFile();
 } catch {}
+const hosted = Boolean(
+  process.env.RAILWAY_PROJECT_ID || process.env.CHARTLENS_PUBLIC === "1",
+);
 const port = Number(process.env.PORT || 4173),
-  key = process.env.TWELVE_DATA_API_KEY;
+  key = hosted ? undefined : process.env.TWELVE_DATA_API_KEY;
 const subscribe = stream(key);
 const types = {
   ".html": "text/html; charset=utf-8",
@@ -17,6 +20,7 @@ const types = {
   ".css": "text/css; charset=utf-8",
 };
 function allowed(req) {
+  if (hosted) return true; // Only static assets and simulation metadata are public.
   return (
     ["127.0.0.1:" + port, "localhost:" + port].includes(req.headers.host) &&
     (!req.headers.origin ||
@@ -47,10 +51,11 @@ const server = createServer(async (req, res) => {
     if (path === "/api/health")
       return json({
         configured: !!key,
+        hosted,
         defaults: parameters(new URLSearchParams()),
       });
     if (path === "/api/symbols") return json(symbols);
-    if (path === "/api/history") {
+    if (path === "/api/history" && !hosted) {
       const abort = new AbortController();
       res.on("close", () => abort.abort());
       try {
@@ -88,6 +93,7 @@ const wss = new WebSocketServer({ noServer: true, maxPayload: 512 });
 let upgrades = 0;
 setInterval(() => (upgrades = 0), 60000).unref();
 server.on("upgrade", (req, socket, head) => {
+  if (hosted) return socket.destroy();
   try {
     const u = new URL(req.url, "http://localhost"),
       s = u.searchParams.get("symbol");
@@ -112,6 +118,10 @@ server.on("upgrade", (req, socket, head) => {
     socket.destroy();
   }
 });
-server.listen(port, "127.0.0.1", () =>
-  console.log("Open http://127.0.0.1:" + port),
+server.listen(port, hosted ? "0.0.0.0" : "127.0.0.1", () =>
+  console.log(
+    hosted
+      ? "Serving simulation on port " + port
+      : "Open http://127.0.0.1:" + port,
+  ),
 );
