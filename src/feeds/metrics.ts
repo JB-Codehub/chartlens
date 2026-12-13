@@ -73,6 +73,7 @@ export class Pipeline {
   private lastStart?: number;
   private lastEnd?: number;
   private frames = 0;
+  private rendering = true;
   private fps: number | null = null;
   private previous?: number;
   private interactionUntil = 0;
@@ -112,6 +113,7 @@ export class Pipeline {
     this.lastProcessed = now;
     this.measure("browserProcessing", now - start);
     this.measure("receiveToProcessed", now - received);
+    if (!this.rendering) return;
     const t = timing.get(e);
     this.nextTrace = {
       provider: t ? e.time : undefined,
@@ -131,6 +133,11 @@ export class Pipeline {
             : e.time - t.offsetMs - performance.timeOrigin,
       });
     else this.pending[255] = { received };
+  }
+  setRendering(on: boolean) {
+    this.rendering = on;
+    this.pending.length = 0;
+    this.nextTrace = undefined;
   }
   schedule(t: number) {
     this.scheduled = t;

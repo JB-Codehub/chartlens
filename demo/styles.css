@@ -287,3 +287,88 @@ details h3 {
 .timing th {
   color: var(--accent);
 }
+[hidden] {
+  display: none !important;
+}
+header nav {
+  display: flex;
+  gap: 4px;
+  margin-left: 14px;
+}
+header nav button {
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  padding: 9px 15px;
+  font-weight: 600;
+}
+header nav [aria-selected="true"] {
+  background: #17313a;
+  color: var(--accent);
+}
+#views {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin: 6px 0 22px;
+}
+#views button {
+  background: #0c1423;
+  padding: 18px;
+  text-align: left;
+  font-size: 16px;
+  font-weight: 600;
+}
+#views svg {
+  display: block;
+  width: 78px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  margin: 0 0 15px;
+}
+#views small {
+  display: block;
+  margin-top: 6px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+#gallery .strip small {
+  margin-left: auto;
+}
+#chart {
+  height: clamp(460px, 75dvh, 950px);
+}
+@media (max-width: 780px) {
+  #views {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  #views button {
+    padding: 12px;
+  }
+  #gallery > .strip small {
+    display: none;
+  }
+  header nav {
+    margin: 0;
+  }
+  header nav button {
+    padding: 9px 7px;
+    font-size: 12px;
+  }
+  #mode {
+    max-width: 28%;
+    text-align: right;
+  }
+  header h1 {
+    font-size: 17px;
+  }
+  header svg {
+    width: 19px;
+  }
+  #chart {
+    height: 72svh;
+    min-height: 410px;
+  }
+}

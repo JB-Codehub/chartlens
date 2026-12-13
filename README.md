@@ -2,9 +2,9 @@
 
 A dependency-free TypeScript chart for static candles and live quotes. The optional development server connects to Twelve Data. The npm archive contains ESM and declarations for the library.
 
-[Open the hosted demo](https://chartlens-production-9721c896.up.railway.app) · [Desktop preview](docs/desktop-preview.png) · [Mobile preview](docs/mobile-preview.png)
+[Open the hosted demo](https://chartlens-production-9721c896.up.railway.app) · [Desktop preview](docs/desktop-preview.png) · [Mobile preview](docs/mobile-preview.png) · [All charts preview](docs/gallery-preview.png)
 
-The hosted build uses a shared simulation clock. One second advances one market minute. The Docker image runs without provider credentials. Live mode is available on loopback with your own Twelve Data key.
+The hosted **Demo WS** source delivers a generated price every second over a WebSocket. Its deterministic historical candles follow the same price path. Choose **Simulated** for the accelerated clock and fault tests. **Live** uses Twelve Data on loopback with your own server key. The public container has no provider credentials.
 
 ## Check performance
 
@@ -12,13 +12,13 @@ Open **Diagnostics & simulation tests** to inspect feed rates, queue depth, timi
 
 ## Compare USD markets
 
-Use **Compare markets** below the chart. The three views share one-minute BTC, ETH and SOL candles, independent of the main chart timeframe.
+Open [All charts](https://chartlens-production-9721c896.up.railway.app/demo/index.html#gallery) to choose a price view or compare markets. The three views share one-minute BTC, ETH and SOL candles, independent of the main chart timeframe.
 
 - **Relative performance** starts at 100. Choose 15 minutes through four hours, move across the plot for aligned changes, and toggle lines in the legend.
 - **Return correlation** measures co-movement over the last 60 completed minutes. Choose a pair to isolate its lines and see the observation count. A dash means insufficient data or no variation.
 - **Market activity** compares the latest close with the selected starting close. Select a tile to load the instrument in the main chart. Pending means an endpoint is missing.
 
-In Live mode the comparison requests three USD subscriptions alongside the main chart. The server shares upstream subscriptions by symbol. Entitlements and data limits apply. Pause or replay suspends the comparison.
+In Live mode the comparison requests three USD subscriptions alongside the main chart. The server shares upstream subscriptions by symbol. Entitlements and data limits apply. Leaving the gallery releases comparison subscriptions. The main chart continues to ingest events while hidden and resumes drawing on return. Pause or replay suspends the comparison.
 
 ## Run locally
 

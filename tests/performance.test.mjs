@@ -25,6 +25,10 @@ test("only a rendered event contributes to receipt latency", () => {
   p.process(10, 10, e);
   p.rendered(14, 16);
   p.rendered(30, 33);
+  p.setRendering(false);
+  p.process(40, 40, e);
+  p.setRendering(true);
+  p.rendered(60, 65);
   const stats = p.summary();
   assert.equal(stats.ms.receiveToDraw.n, 1);
   assert.equal(stats.ms.receiveToDraw.p50, 6);

@@ -5,6 +5,7 @@ import { extname } from "node:path";
 import { loadEnvFile } from "node:process";
 import { WebSocketServer } from "ws";
 import { symbols, parameters, history } from "../server/provider.mjs";
+import { quote } from "../demo/simulation.js";
 import { stream } from "../server/stream.mjs";
 try {
   loadEnvFile();
@@ -125,22 +126,34 @@ const server = createServer(async (req, res) => {
     res.end();
   }
 });
+// Credential-free timed quotes. Same deterministic path as historical candles.
+function demoStream(symbol, send) {
+  send({ state: "connected" });
+  const timer = setInterval(() => {
+    const serverAt = performance.timeOrigin + performance.now(),
+      time = Math.floor(serverAt);
+    send({ symbol, time, serverAt, price: quote(symbol, time) });
+  }, 1000);
+  return () => clearInterval(timer);
+}
 const wss = new WebSocketServer({ noServer: true, maxPayload: 512 });
 let upgrades = 0,
   slowConsumers = 0;
 setInterval(() => (upgrades = 0), 60000).unref();
 server.on("upgrade", (req, socket, head) => {
-  if (hosted) return socket.destroy();
   try {
     const u = new URL(req.url, "http://localhost"),
-      s = u.searchParams.get("symbol");
+      s = u.searchParams.get("symbol"),
+      demo = u.pathname === "/ws/demo";
     if (
       !allowed(req) ||
       !req.headers.origin ||
-      u.pathname !== "/ws/market" ||
+      (hosted &&
+        (!demo || req.headers.origin !== "https://" + req.headers.host)) ||
+      (!demo && u.pathname !== "/ws/market") ||
       !symbols.includes(s) ||
-      wss.clients.size >= 12 ||
-      ++upgrades > 40
+      wss.clients.size >= (demo ? 128 : 12) ||
+      ++upgrades > (demo ? 400 : 40)
     )
       return socket.destroy();
     wss.handleUpgrade(req, socket, head, (ws) => {
@@ -153,7 +166,7 @@ server.on("upgrade", (req, socket, head) => {
             }),
           );
       });
-      const stop = subscribe(s, (msg) => {
+      const send = (msg) => {
         if (ws.readyState !== 1) return;
         if (ws.bufferedAmount > 65536) {
           slowConsumers++;
@@ -171,7 +184,8 @@ server.on("upgrade", (req, socket, head) => {
             }),
           );
         } else ws.send(JSON.stringify(msg));
-      });
+      };
+      const stop = demo ? demoStream(s, send) : subscribe(s, send);
       ws.on("close", stop);
       ws.on("error", () => ws.terminate());
     });

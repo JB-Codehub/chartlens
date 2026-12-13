@@ -65,7 +65,7 @@ export function markets(chart, feeds) {
   const tiles = names.map((name) => {
     const b = add("activity", "button", name + "/USD", () => {
       chart.setSymbol(name + "/USD");
-      get("chart").scrollIntoView({ block: "center" });
+      get("chart-tab").click();
     });
     b.append(document.createElement("strong"));
     return b;
@@ -207,7 +207,10 @@ export function markets(chart, feeds) {
     schedule();
   };
   const clockTimer = setInterval(() => {
-    if (active === "Live" && bucket(Date.now(), 60000) !== lastMinute)
+    if (
+      (active === "Live" || active === "Demo WS") &&
+      bucket(Date.now(), 60000) !== lastMinute
+    )
       changed(true);
   }, 1000);
   const observer = new ResizeObserver(schedule);
@@ -221,16 +224,19 @@ export function markets(chart, feeds) {
     clearTimeout(timer);
     timer = undefined;
   }
+  let visible = false;
   function refresh() {
     const { source, connection } = chart.diagnostics();
     get("mode").textContent = /^Replay/.test(connection)
       ? connection
       : source === "Live"
         ? "Twelve Data · " + connection
-        : "Simulated · 1 min / sec";
+        : source === "Demo WS"
+          ? "Simulated · WebSocket"
+          : "Simulated · 1 min / sec";
     const paused = connection === "paused" || /^Replay/.test(connection);
     get("markets").hidden = paused;
-    if (paused) {
+    if (!visible || paused) {
       stop();
       return;
     }
@@ -289,6 +295,10 @@ export function markets(chart, feeds) {
   }
   return {
     dispose,
+    display(show) {
+      visible = show;
+      refresh();
+    },
     summary: () => ({
       comparisonMs: analytics.summary(),
       queues: Object.fromEntries(

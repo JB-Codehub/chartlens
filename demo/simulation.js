@@ -17,7 +17,19 @@ function price(s, i) {
       0.001 * Math.sin(i * 1.3))
   );
 }
-export function simulation() {
+// A deterministic intraminute path for the real-time WebSocket example.
+export function quote(s, time) {
+  const minute = Math.floor(time / 60000),
+    second = Math.floor(time / 1000) % 60;
+  const a = price(s, minute - 1),
+    b = price(s, minute);
+  const high = Math.max(a, b) * 1.0005,
+    low = Math.min(a, b) * 0.9995;
+  if (second <= 15) return a + ((high - a) * second) / 15;
+  if (second <= 45) return high + ((low - high) * (second - 15)) / 30;
+  return low + ((b - low) * (second - 45)) / 14;
+}
+export function simulation(realtime = false) {
   let now = bucket(Date.now(), 60000),
     online = true,
     speed = 1,
@@ -49,7 +61,10 @@ export function simulation() {
       online = v;
       for (const c of clients) c.state(v ? "connected" : "reconnecting");
     },
-    async history(s, p, signal, end = now, limit = 300) {
+    async history(s, p, signal, end, limit = 300) {
+      if (realtime) now = Date.now();
+      const at = now;
+      end ??= at;
       const step = intervals[p],
         last = bucket(Math.min(now, end), step),
         rows = [];
@@ -77,6 +92,14 @@ export function simulation() {
           high: Math.max(open, close) * 1.0005,
           low: Math.min(open, close) * 0.9995,
         };
+        if (realtime && t === bucket(at, 60000)) {
+          b.close = quote(s, at);
+          const points = [open, b.close];
+          for (const sec of [15, 45])
+            if (t + sec * 1000 <= at) points.push(quote(s, t + sec * 1000));
+          b.high = Math.max(...points);
+          b.low = Math.min(...points);
+        }
         const a = rows.at(-1);
         if (a && a.time === b.time) {
           a.close = close;

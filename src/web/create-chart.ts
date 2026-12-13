@@ -93,6 +93,7 @@ export function createChart(
     tool = "pan",
     dead = false,
     frame = 0,
+    enabled = true,
     dirty = true,
     paints = 0,
     allFrames = 0,
@@ -193,6 +194,7 @@ export function createChart(
   function invalidate(full = true) {
     if (dead) return;
     dirty ||= full;
+    if (!enabled) return;
     if (!frame) {
       const scheduled = win.performance.now();
       perf.schedule(scheduled);
@@ -413,6 +415,7 @@ export function createChart(
     manual = undefined;
     ui.panel.hidden = true;
     perf = new Pipeline();
+    perf.setRendering(enabled);
     invalidate();
     session = synchronize(
       feed,
@@ -698,6 +701,17 @@ export function createChart(
     if (!dead) emit("ready");
   });
   return {
+    setRenderingEnabled(on: boolean) {
+      alive();
+      if (enabled === on) return;
+      enabled = on;
+      perf.setRendering(on);
+      if (!enabled) {
+        if (frame) win.cancelAnimationFrame(frame);
+        frame = 0;
+      } else
+        size(container.clientWidth || width, container.clientHeight || height);
+    },
     setSeries: (o: { type: Kind }) => chartType(o.type),
     setSymbol: (s: string) => {
       if (!options.symbols?.includes(s)) throw RangeError("Unsupported symbol");

@@ -128,18 +128,16 @@ export function diagnostics(chart, feeds, markets, hosted) {
       server
         ? server.upstream + " / " + server.downstream
         : hosted
-          ? "0 / 0"
+          ? "0 / " + (d.source === "Demo WS" ? Object.keys(rates).length : 0)
           : "—",
     );
     counter(
       "WS queued bytes ↑ / ↓",
       server
         ? server.upstreamBufferedBytes + " / " + server.downstreamBufferedBytes
-        : hosted
-          ? "0 / 0"
-          : "—",
+        : "—",
     );
-    counter("Slow clients closed", hosted ? 0 : server?.slowConsumers);
+    counter("Slow clients closed", hosted ? null : server?.slowConsumers);
     counter("Last received · ms", m.receivedAgeMs);
     counter("Last processed · ms", m.processedAgeMs);
     counter("Last rendered · ms", m.renderedAgeMs);

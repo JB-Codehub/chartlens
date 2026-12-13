@@ -37,6 +37,10 @@ A Feed supplies history(symbol, period, AbortSignal, end?, limit?, fresh?) retur
 
 GET /api/health reports configuration presence and defaults. GET /api/symbols lists allowed pairs. GET /api/history accepts symbol, interval (1min, 5min, 15min, 30min, 1h, 1day), limit (1–5000), optional inclusive end in milliseconds and fresh=1. WS /ws/market?symbol=BTC%2FUSD publishes state, error or normalized price objects for that pair. Demo quotas are eight uncached history calls and 40 socket upgrades per minute, with up to 12 local subscribers. Provider limits may be stricter.
 
+## Inactive views
+
+Use `chart.setRenderingEnabled(false)` to stop scheduling chart draws while the container is hidden. Quotes and studies remain connected to the same store. After revealing the container call `chart.setRenderingEnabled(true)` to resize and draw the latest viewport. Use pause instead to stop ingesting events. Call destroy before removing the host.
+
 ## Comparison helpers
 
 Import minuteWindow, indexed and returnCorrelation from @chartlens/web/core. minuteWindow(bars, end, minutes) returns minutes + 1 slots ending at the supplied UTC minute boundary. Missing or nonpositive prices produce null. indexed(slots) rebases a positive first close to 100. returnCorrelation(left, right, minimum = 30) expects equal-length aligned windows ending at the last completed minute and returns {count, value}. A null value indicates insufficient observations or zero variance.

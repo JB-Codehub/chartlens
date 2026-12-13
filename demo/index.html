@@ -22,51 +22,121 @@
         <path d="M21 21l9 9M6 16l5-6 4 4 5-6" />
       </svg>
       <h1>ChartLens</h1>
-      <span>Crypto markets</span><small id="mode"></small>
+      <nav aria-label="Market views" role="tablist">
+        <button
+          id="chart-tab"
+          role="tab"
+          aria-controls="workspace"
+          aria-selected="true"
+        >
+          Chart
+        </button>
+        <button
+          id="gallery-tab"
+          role="tab"
+          aria-controls="gallery"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          All charts
+        </button>
+      </nav>
+      <small id="mode"></small>
     </header>
     <main>
-      <div id="chart"></div>
-      <div class="strip">
-        <span>Drag to pan · Scroll to zoom · Shift + drag to analyze</span
-        ><a href="#markets">Compare markets ↓</a>
-      </div>
-      <section id="markets" aria-label="USD markets">
+      <section id="workspace" role="tabpanel" aria-labelledby="chart-tab">
+        <div id="chart"></div>
         <div class="strip">
-          <h2>USD markets</h2>
-          <small id="stamp"></small
-          ><select id="window" aria-label="Comparison period">
-            <option value="15">15 min</option>
-            <option value="30">30 min</option>
-            <option value="60" selected>1 hour</option>
-            <option value="240">4 hours</option>
-          </select>
+          <span>Drag to pan · Scroll to zoom · Shift + drag to analyze</span
+          ><a href="#gallery">Compare markets →</a>
         </div>
-        <div id="cards">
-          <article id="comparison">
-            <h3>Relative performance</h3>
-            <p>Indexed to 100 · <span id="cursor">Latest</span></p>
-            <div id="legend"></div>
-          </article>
-          <article>
-            <h3>Return correlation</h3>
-            <p>60 completed minutes · Pearson</p>
-            <div id="matrix"></div>
-            <small id="pairs">Select a pair to compare</small>
-          </article>
-          <article>
-            <h3>Market activity</h3>
-            <p>Change over the selected period</p>
-            <div id="activity"></div>
-          </article>
+      </section>
+      <section
+        id="gallery"
+        role="tabpanel"
+        aria-labelledby="gallery-tab"
+        hidden
+      >
+        <div class="strip">
+          <h2>Price views</h2>
+          <small>Choose a view to open it in the chart</small>
         </div>
-        <p id="notice" role="status"></p>
+        <div id="views">
+          <button data-kind="candlestick">
+            <svg viewBox="0 0 84 32">
+              <path d="M8 12v19M25 5v19M42 8v19M59 2v20M76 0v19" />
+              <path stroke-width="9" d="M8 16v11M25 10v8M59 6v11M76 3v9" />
+              <path stroke="#ff8590" stroke-width="9" d="M42 12v11" /></svg
+            >Candlestick<small
+              >See the open, close and full price range of each interval.</small
+            >
+          </button>
+          <button data-kind="line">
+            <svg viewBox="0 0 84 32">
+              <path d="M1 27l16-8 15 5 18-16 15 7L83 3" /></svg
+            >Line<small
+              >Follow closing prices to spot the direction of a move.</small
+            >
+          </button>
+          <button data-kind="area">
+            <svg viewBox="0 0 84 32">
+              <path
+                fill="currentColor"
+                fill-opacity=".2"
+                d="M1 27l16-8 15 5 18-16 15 7L83 3V32H1Z"
+              /></svg
+            >Area<small
+              >Track the shape and size of a price move over time.</small
+            >
+          </button>
+          <button data-kind="ohlc">
+            <svg viewBox="0 0 84 32">
+              <path
+                d="M10 14v17M3 26h7M10 18h7M31 5v21M24 19h7M31 10h7M52 9v21M45 14h7M52 21h7M73 1v22M66 16h7M73 5h7"
+              /></svg
+            >OHLC bars<small
+              >Read the open on the left tick and the close on the right.</small
+            >
+          </button>
+        </div>
+        <section id="markets" aria-label="USD markets">
+          <div class="strip">
+            <h2>USD markets</h2>
+            <small id="stamp"></small
+            ><select id="window" aria-label="Comparison period">
+              <option value="15">15 min</option>
+              <option value="30">30 min</option>
+              <option value="60" selected>1 hour</option>
+              <option value="240">4 hours</option>
+            </select>
+          </div>
+          <div id="cards">
+            <article id="comparison">
+              <h3>Relative performance</h3>
+              <p>Indexed to 100 · <span id="cursor">Latest</span></p>
+              <div id="legend"></div>
+            </article>
+            <article>
+              <h3>Return correlation</h3>
+              <p>60 completed minutes · Pearson</p>
+              <div id="matrix"></div>
+              <small id="pairs">Select a pair to compare</small>
+            </article>
+            <article>
+              <h3>Market activity</h3>
+              <p>Change over the selected period</p>
+              <div id="activity"></div>
+            </article>
+          </div>
+          <p id="notice" role="status"></p>
+        </section>
       </section>
     </main>
     <details>
       <summary>Diagnostics &amp; simulation tests</summary>
       <p>
-        Simulated time advances one minute per second. Test events only affect
-        simulated prices.
+        Select Simulated for fault tests. It advances one minute per second.
+        Demo WS sends generated prices once a second.
       </p>
       <div>
         <button id="start">Restart feed</button><button id="stop">Pause</button
@@ -99,8 +169,8 @@
       </div>
       <p>
         Each stage retains 256 samples. * Estimates use provider seconds and a
-        browser clock probe. Clock differences can produce negative values.
-        Simulation has no network stage.
+        browser clock probe. Clock differences can produce negative values. Only
+        WebSocket sources have a network stage.
       </p>
       <details>
         <summary>Timing snapshot</summary>

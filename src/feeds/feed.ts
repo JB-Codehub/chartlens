@@ -24,8 +24,9 @@ export interface Feed {
 }
 import { sharedFeed } from "./shared.js";
 export function proxyFeed() {
-  return sharedFeed({
-    async history(symbol, period, signal, end, limit, fresh) {
+  return socketFeed(
+    "/ws/market",
+    async function history(symbol, period, signal, end, limit, fresh) {
       const interval = {
         "1m": "1min",
         "5m": "5min",
@@ -43,6 +44,11 @@ export function proxyFeed() {
       if (!r.ok) throw Error(data.error || "History failed");
       return data;
     },
+  );
+}
+export function socketFeed(path: string, history: Feed["history"]) {
+  return sharedFeed({
+    history,
     subscribe(symbol, tick, status) {
       let ws: WebSocket,
         timer: number,
@@ -56,7 +62,8 @@ export function proxyFeed() {
         ws = new WebSocket(
           (location.protocol === "https:" ? "wss://" : "ws://") +
             location.host +
-            "/ws/market?symbol=" +
+            path +
+            "?symbol=" +
             encodeURIComponent(symbol),
         );
         ws.onopen = () => {

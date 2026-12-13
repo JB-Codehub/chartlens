@@ -62,6 +62,9 @@ try {
       "#comparison canvas",
       "#chart main canvas:last-of-type",
     ]) {
+      await page.click(
+        target.startsWith("#comparison") ? "#gallery-tab" : "#chart-tab",
+      );
       const el = page.locator(target);
       await el.scrollIntoViewIfNeeded();
       const before = await metrics();

@@ -2,6 +2,12 @@
 
 Measured on 13 December 2026 with headless Chrome 158 at 1360 × 840 on Windows. The hosted demo uses generated data. All provider measurements below came from the local loopback server.
 
+## Two-tab update
+
+The following before-and-after tests predate the two-tab layout. The current hosted page starts with one generated WebSocket stream. The gallery subscribes to the other USD instruments on demand. The chart continues to ingest quotes while hidden, but suppresses draws and excludes hidden updates from receipt-to-draw samples. Returning to the chart removes gallery-only subscriptions. Local Live mode still uses Twelve Data. The public transport does not require provider credentials.
+
+On the public build, a forced browser WebSocket close produced one reconnect and processing resumed. The socket count went from one to three in the gallery and returned to one on the chart. While hidden the processed count rose from four to seven and the main paint count stayed at eight. After destroy, all four sockets created during the test, including the original disconnected socket, were closed and no canvases remained. This was a short Chromium test.
+
 ## Railway workload
 
 The before column is the public build at 81b05ce. The after column is the first optimized Railway deployment (6a098061), before the follow-up cleanup, quote identity and recovery changes. These are paired lab samples, not population-wide field metrics.

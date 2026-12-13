@@ -37,6 +37,16 @@ try {
     chart.getByRole("button", { name, exact: true }).click();
   assert.equal((await page.request.get(url + "/.env")).status(), 404);
   assert.equal(await chart.locator("output").textContent(), "connected");
+  assert.equal(await page.locator("#gallery").isVisible(), false);
+  await page.click("#gallery-tab");
+  for (const type of ["line", "area", "ohlc", "candlestick"]) {
+    await page.locator('[data-kind="' + type + '"]').click();
+    assert.equal(
+      await chart.getByLabel("Series", { exact: true }).inputValue(),
+      type,
+    );
+    await page.click("#gallery-tab");
+  }
   await page.waitForFunction(
     () =>
       document.querySelectorAll("#activity strong").length === 3 &&
@@ -57,6 +67,15 @@ try {
     "SOL/USD",
   );
   await select("Symbol", "BTC/USD");
+  await select("Source", "Demo WS");
+  await page.click("summary");
+  await page.waitForFunction(
+    () =>
+      JSON.parse(document.querySelector("pre").textContent || "{}").performance
+        ?.ms?.server?.n >= 2,
+  );
+  await page.click("summary");
+  await select("Source", "Simulated");
   if (process.argv.includes("--live")) {
     await select("Source", "Live");
     await page.waitForFunction(
@@ -135,7 +154,10 @@ try {
   );
   await page.locator("#latency canvas").first().waitFor();
   assert.match(await page.locator("#timings").textContent(), /Receipt → draw/);
-  assert.match(await page.locator("#rate").textContent(), /BTC\/USD/);
+  assert.match(
+    await page.locator("#rate").textContent(),
+    /^ETH\/USD\s+[\d.]+\/s$/,
+  );
   await page.click("#disconnect");
   assert.equal(await chart.locator("output").textContent(), "reconnecting");
   await page.click("#connect");
