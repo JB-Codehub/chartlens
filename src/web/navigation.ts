@@ -43,7 +43,7 @@ export function navigation(
     el.onpointercancel =
     el.onpointerup =
       () => (drag = "");
-  return (range: Range, step: number) => {
+  function size() {
     if (!toolbar) return;
     width = el.clientWidth || 1;
     resize(
@@ -52,6 +52,9 @@ export function navigation(
       34,
       ui.host.ownerDocument.defaultView?.devicePixelRatio || 1,
     );
+  }
+  function draw(range: Range, step: number) {
+    if (!toolbar) return;
     c.clearRect(0, 0, width, 34);
     if (!store.length) return;
     r = range;
@@ -80,5 +83,6 @@ export function navigation(
     c.fillStyle = "#528aff33";
     c.fillRect(a, 0, b - a, 34);
     for (const x of [a, b]) line(c, x, 0, x, 34, "#83acff");
-  };
+  }
+  return { draw, size };
 }

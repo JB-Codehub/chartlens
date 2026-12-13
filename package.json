@@ -18,6 +18,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.core.json && tsc -p tsconfig.json",
+    "bundle:demo": "esbuild demo/main.js --bundle --minify --format=esm --target=es2022 --outfile=build/demo.js",
     "test": "npm run build && node --test tests/*.test.mjs",
     "benchmark": "npm run build && node tests/browser.mjs --bench",
     "dev": "npm run demo",
@@ -27,6 +28,7 @@
     "start": "node scripts/serve.mjs"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "playwright": "1.61",
     "prettier": "^3.10.2",
     "typescript": "5.8.3",

@@ -38,6 +38,7 @@ export function lenses(
     range: Range;
   },
   actions: {
+    measure: (name: string, ms: number) => void;
     invalidate: (full?: boolean) => void;
     view: (r: Range) => void;
     emit: (event: string, data: unknown) => void;
@@ -57,6 +58,7 @@ export function lenses(
     markers: ReturnType<typeof events> = [],
     lastEvent = "",
     moving = -1;
+  const recovered = new Set<number>();
   const extra = new Studies();
   const studies = new Map<string, Average>(),
     values = new Map<string, Map<number, number>>();
@@ -81,19 +83,29 @@ export function lenses(
     close();
     resetStudies();
     quality.clear();
+    recovered.clear();
     selection = undefined;
     markers = [];
     lastEvent = "";
     if (resetDrawings) sketch = new Sketch();
     else sketch.preview = undefined;
   }
-  function mark(b: Candle, q: Quality) {
+  function mark(b: Candle, q: Quality, checkStudies = true) {
     quality.set(b.time, q);
+    if (q === "recovered") recovered.add(b.time);
+    else recovered.delete(b.time);
     if (quality.size > store.length + 100) {
       const first = store.at(0)?.time ?? 0;
-      for (const t of quality.keys()) if (t < first) quality.delete(t);
+      for (const t of quality.keys())
+        if (t < first) {
+          quality.delete(t);
+          recovered.delete(t);
+        }
     }
-    if (b.time < (store.at(-1)?.time ?? 0) || calculated >= store.length)
+    if (
+      checkStudies &&
+      (b.time < (store.at(-1)?.time ?? 0) || calculated >= store.length)
+    )
       resetStudies();
     actions.emit("dataIntegrityChanged", { time: b.time, quality: q });
   }
@@ -156,7 +168,17 @@ export function lenses(
   ) {
     const { g, step } = ctx(),
       { x, y, w, h } = g;
-    extra.paint(c, g, store, step, paneHeight, 18 + 16 * studies.size);
+
+    extra.paint(
+      c,
+      g,
+      store,
+      step,
+      paneHeight,
+      bars,
+      18 + 16 * studies.size,
+      (ms) => actions.measure("indicator", ms),
+    );
     c.save();
     c.beginPath();
     c.rect(0, 0, w, h);
@@ -189,6 +211,7 @@ export function lenses(
       }
     }
     if (studies.size) {
+      const averageStart = performance.now();
       // Commit only closed candles. Preview the active bar from a separate rolling calculation below.
       const count = store.length - 1;
       for (const [id, avg] of studies) {
@@ -209,6 +232,7 @@ export function lenses(
         }
       }
       calculated = Math.max(0, count);
+      actions.measure("averages", performance.now() - averageStart);
       let i = 0;
       for (const [id, data] of values) {
         const color = ["#eab04c", "#9277ff", "#5badff", "#e687cf"][i % 4];
@@ -235,6 +259,7 @@ export function lenses(
         );
       }
     }
+    const analyticsStart = performance.now();
     if (levels) {
       const s = swings(bars.slice(0, -1));
       for (const [name, p] of Object.entries(s))
@@ -285,6 +310,7 @@ export function lenses(
         actions.emit("marketEvent", { ...e, provisional: true });
       }
     }
+    actions.measure("plotAnalytics", performance.now() - analyticsStart);
     c.restore();
   }
   function overlay(c: CanvasRenderingContext2D) {
@@ -302,17 +328,10 @@ export function lenses(
     c.restore();
   }
   function diagnostics() {
-    const rows = store.latest(store.length),
-      { step } = ctx();
+    const { step } = ctx();
     return {
-      missing: rows
-        .slice(1)
-        .reduce(
-          (n, b, i) =>
-            n + Math.max(0, Math.round((b.time - rows[i].time) / step) - 1),
-          0,
-        ),
-      recovered: [...quality.values()].filter((q) => q === "recovered").length,
+      missing: store.missing(step),
+      recovered: recovered.size,
     };
   }
   function description(time: number) {

@@ -6,6 +6,7 @@ import {
   type Timeframe,
   type Candle,
 } from "../core/index.js";
+import { Pipeline, timing } from "./metrics.js";
 export interface Feed {
   history(
     symbol: string,
@@ -21,8 +22,9 @@ export interface Feed {
     status: (state: string) => void,
   ): () => void;
 }
-export function proxyFeed(): Feed {
-  return {
+import { sharedFeed } from "./shared.js";
+export function proxyFeed() {
+  return sharedFeed({
     async history(symbol, period, signal, end, limit, fresh) {
       const interval = {
         "1m": "1min",
@@ -46,7 +48,10 @@ export function proxyFeed(): Feed {
         timer: number,
         closed = false,
         attempt = 0,
-        last = 0;
+        last = 0,
+        probe = 0,
+        offsetMs: number | undefined,
+        rttMs: number | undefined;
       function connect() {
         ws = new WebSocket(
           (location.protocol === "https:" ? "wss://" : "ws://") +
@@ -54,15 +59,37 @@ export function proxyFeed(): Feed {
             "/ws/market?symbol=" +
             encodeURIComponent(symbol),
         );
+        ws.onopen = () => {
+          probe = performance.now();
+          offsetMs = undefined;
+          rttMs = undefined;
+          ws.send("clock");
+        };
         ws.onmessage = (e) => {
+          const received = performance.now();
           if (closed) return;
           const m = JSON.parse(e.data);
+          if (Number.isFinite(m.clock)) {
+            rttMs = received - probe;
+            offsetMs =
+              m.clock - performance.timeOrigin - (received + probe) / 2;
+            return;
+          }
           if (m.error || m.state) {
             last = m.state === "connected" ? Date.now() : 0;
             status(m.error || m.state);
           } else if (m.symbol === symbol) {
             last = Date.now();
             attempt = 0;
+            if (Number.isFinite(m.serverAt) && Number.isFinite(m.sentAt))
+              timing.set(m, {
+                received,
+                offsetMs,
+                rttMs,
+                serverAt: m.serverAt,
+                sentAt: m.sentAt,
+                serverMs: m.serverMs,
+              });
             tick(m);
           }
         };
@@ -92,7 +119,7 @@ export function proxyFeed(): Feed {
         ws.close();
       };
     },
-  };
+  });
 }
 export interface Sink {
   status(s: string): void;
@@ -105,10 +132,11 @@ export function synchronize(
   symbol: string,
   period: Timeframe,
   sink: Sink,
+  perf?: Pipeline,
 ) {
   const step = intervals[period];
   let agg = new CandleAggregator(symbol, step),
-    pending: PriceEvent[] = [],
+    pending: { e: PriceEvent; received: number }[] = [],
     busy = true,
     dead = false,
     loaded = false,
@@ -117,6 +145,9 @@ export function synchronize(
     attempt = 0;
   let request = new AbortController(),
     retry: ReturnType<typeof setTimeout> | undefined;
+  let duplicates = 0,
+    late = 0,
+    rejected = 0;
   const stats = {
     received: 0,
     processed: 0,
@@ -125,18 +156,22 @@ export function synchronize(
     lastFetch: 0,
     overflow: 0,
   };
-  function apply(e: PriceEvent) {
+  function apply(e: PriceEvent, received: number) {
+    const start = performance.now();
     const time = bucket(e.time, step);
     const seed = sink.lookup(time);
     // Closed historical snapshots outrank delayed price observations.
     if (seed && time < watermark) return;
     const bar = agg.push(e, seed);
+    perf?.aggregate(start, performance.now());
     if (bar) {
       sink.update(bar);
+      perf?.process(received, start, e);
       stats.processed++;
     }
   }
-  let watermark = -Infinity;
+  let watermark = -Infinity,
+    forceFresh = false;
   async function sync() {
     if (dead) return;
     clearTimeout(retry);
@@ -146,24 +181,30 @@ export function synchronize(
     busy = true;
     sink.status(loaded ? "recovering" : "loading");
     try {
+      const began = performance.now();
       const rows = await feed.history(
         symbol,
         period,
         signal,
         undefined,
         undefined,
-        loaded,
+        loaded || forceFresh,
       );
       if (dead || signal.aborted) return;
       if (!rows.length) throw Error("No history");
+      perf?.measure("history", performance.now() - began);
       sink.snapshot(rows, loaded);
       watermark = rows.at(-1)!.time;
       stats.lastFetch = Date.now();
+      duplicates += agg.duplicate;
+      late += agg.late;
+      rejected += agg.rejected;
       agg = new CandleAggregator(symbol, step);
       loaded = true;
+      forceFresh = false;
       busy = false;
       attempt = 0;
-      for (const e of pending) apply(e);
+      for (const { e, received } of pending) apply(e, received);
       pending = [];
       sink.status(issue || (online ? "connected" : "waiting for stream"));
     } catch (e) {
@@ -180,15 +221,22 @@ export function synchronize(
     symbol,
     (e) => {
       if (dead || e.symbol !== symbol) return;
+      const received = perf?.receive(e) ?? performance.now();
       stats.received++;
       stats.lastTick = e.time;
       if (busy) {
         if (pending.length >= 2048) {
-          pending.shift();
+          // A partial replay would corrupt OHLC. Cancel and request authoritative overlap.
           stats.overflow++;
+          pending = [];
+          forceFresh = true;
+          request.abort();
+          sink.status("Queue overflow · recovering history");
+          clearTimeout(retry);
+          retry = setTimeout(sync, 250);
         }
-        pending.push(e);
-      } else apply(e);
+        pending.push({ e, received });
+      } else apply(e, received);
     },
     (s) => {
       if (dead) return;
@@ -213,9 +261,10 @@ export function synchronize(
     recover: sync,
     stats: () => ({
       ...stats,
-      duplicates: agg.duplicate,
-      late: agg.late,
-      rejected: agg.rejected,
+      queueDepth: pending.length,
+      duplicates: duplicates + agg.duplicate,
+      late: late + agg.late,
+      rejected: rejected + agg.rejected,
     }),
     stop() {
       dead = true;

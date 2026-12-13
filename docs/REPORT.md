@@ -8,11 +8,13 @@ The initial workspace had no Git metadata. Existing sources, demo, serve script,
 
 ## Evidence
 
-* Both TypeScript configurations passed. The TypeScript example also type-checked independently. All 20 Node tests passed, including the six starter cases.
+* Both TypeScript configurations passed. The TypeScript example also type-checked independently. All 26 Node tests passed, including the six starter cases.
 * Headless Chromium 158 exercised simulation, switching, wheel, pan, keyboard, context actions, drawing, range drill-down, lower indicators, duplicate injection, disconnect/recovery, replay stepping, mobile sizing, tap, pinch, fullscreen, lifecycle, independent instances and both HTML examples. Smoke actions do not establish pixel-perfect rendering or real-device compatibility.
 * Initial credential verification failed with HTTP 401. After local credential update, the provider returned 300 ordered BTC/USD bars, acknowledged the subscription and supplied a normalized price. A separate live Chromium run processed a quote through the loopback proxy. No forced live outage or sustained frequency test was performed. Other pairs depend on entitlements.
 * The package ships ESM, declarations, package metadata and README. Both public entry points import under Node. Provider code, credentials and recordings are excluded.
-* [Final benchmark](BENCHMARKS.md) recorded 111.2 ms to initialize 100k bars with 120 visible. An earlier run recorded 28.7 ms. These are individual cold samples. The final stress run processed 99.96 updates/s. Crosshair inspection caused no main paints. One hundred create/destroy cycles left no chart roots. Heap readings were coarse. Additional profiling is warranted before making sustained throughput or memory guarantees.
+* [Final benchmark](BENCHMARKS.md) recorded 39.2 ms to initialize 100k bars with 120 visible. An earlier run recorded 28.7 ms. These are individual cold samples. The final stress run processed 99.97 updates/s. Crosshair inspection caused no main paints. One hundred create/destroy cycles left no chart roots. Heap readings were coarse. Additional profiling is warranted before making sustained throughput or memory guarantees.
+
+See the [performance audit](PERFORMANCE.md) for paired Railway measurements, sampling limitations and local transport checks.
 
 ## Market views and hosting
 

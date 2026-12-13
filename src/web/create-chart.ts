@@ -1,3 +1,4 @@
+import { Pipeline } from "../feeds/metrics.js";
 import { navigation } from "./navigation.js";
 import { lenses } from "./lenses.js";
 import {
@@ -94,8 +95,10 @@ export function createChart(
     frame = 0,
     dirty = true,
     paints = 0,
+    allFrames = 0,
     duration = 0,
     visible = 0;
+  let perf = new Pipeline();
   let session: ReturnType<typeof synchronize> | undefined,
     controller = new AbortController();
   const listeners = new Map<string, Set<(data: any) => void>>();
@@ -133,7 +136,7 @@ export function createChart(
       const paneHeight = lens.pane() ? Math.min(105, Math.floor(h / 4)) : 0;
       const offset = 34 + paneHeight + "px";
       if (ui.nav.style.bottom !== offset) ui.nav.style.bottom = offset;
-      main.clearRect(0, 0, w, h);
+      const canvasStart = performance.now();
       g = render(
         main,
         w,
@@ -148,21 +151,25 @@ export function createChart(
         last,
         grid,
       );
-      ui.price.textContent = last
+      perf.measure("priceCanvas", performance.now() - canvasStart);
+      const priceText = last
         ? fmt(last.close) +
           " " +
           (options.feeds ? (symbol.split("/")[1] ?? "") : "")
         : "—";
+      if (ui.price.textContent !== priceText) ui.price.textContent = priceText;
       lens.paint(main, bars, paneHeight);
-      overview(range, step);
+      overview.draw(range, step);
       dirty = false;
       paints++;
     }
+    const overlayStart = performance.now();
     over.clearRect(0, 0, w, h);
     lens.overlay(over);
     const b = hover ? store.nearest(hover.time) : store.at(-1);
     if (hover && b) cross(over, g, { time: b.time, price: hover.price });
-    ui.info.textContent = b
+    perf.measure("overlayCanvas", performance.now() - overlayStart);
+    const infoText = b
       ? [
           stamp(b.time),
           "UTC",
@@ -177,16 +184,24 @@ export function createChart(
           b.open ? ((b.close / b.open - 1) * 100).toFixed(2) + "% vs open" : "",
         ].join(" ") + lens.description(b.time)
       : "No data";
-    duration = win.performance.now() - t;
+    if (ui.info.textContent !== infoText) ui.info.textContent = infoText;
+    const end = win.performance.now();
+    duration = end - t;
+    allFrames++;
+    perf.rendered(t, end);
   }
   function invalidate(full = true) {
     if (dead) return;
     dirty ||= full;
-    if (!frame)
+    if (!frame) {
+      const scheduled = win.performance.now();
+      perf.schedule(scheduled);
       frame = win.requestAnimationFrame(() => {
+        perf.measure("schedule", win.performance.now() - scheduled);
         frame = 0;
         paint();
       });
+    }
   }
   function size(a: number, b: number) {
     alive();
@@ -197,6 +212,7 @@ export function createChart(
     ui.host.style.height = b + "px";
     w = ui.main.clientWidth || a;
     h = ui.main.clientHeight || b;
+    overview.size();
     for (const c of [main, over]) resize(c, w, h, win.devicePixelRatio || 1);
     invalidate();
   }
@@ -396,39 +412,54 @@ export function createChart(
     hover = undefined;
     manual = undefined;
     ui.panel.hidden = true;
+    perf = new Pipeline();
     invalidate();
-    session = synchronize(feed, symbol, period, {
-      status,
-      lookup,
-      update: pushUpdate,
-      snapshot(rows, recover) {
-        if (!recover) {
-          setHistory(rows);
-          const last = rows.at(-1);
-          if (last && last.time + step > Date.now())
-            lens.mark(last, "provisional");
-        } else {
-          for (const b of rows) {
-            const prev = lookup(b.time);
-            store.pushUpdate(b);
-            if (!prev) lens.mark(b, "recovered");
-            else if (
-              ["open", "high", "low", "close", "volume"].some(
-                (k) => prev[k as keyof Candle] !== b[k as keyof Candle],
-              )
-            )
-              lens.mark(b, "corrected");
-            else lens.mark(b, "historical");
+    session = synchronize(
+      feed,
+      symbol,
+      period,
+      {
+        status,
+        lookup,
+        update: pushUpdate,
+        snapshot(rows, recover) {
+          if (!recover) {
+            setHistory(rows);
+            const last = rows.at(-1);
+            if (last && last.time + step > Date.now())
+              lens.mark(last, "provisional");
+          } else {
+            const first = store.at(0)?.time,
+              tail = store.at(-1)?.time ?? -Infinity;
+            let rebuild = false;
+            for (const b of rows) {
+              const prev = lookup(b.time);
+              const changed =
+                !prev ||
+                (["open", "high", "low", "close", "volume"] as const).some(
+                  (k) => prev[k] !== b[k],
+                );
+              if (changed) {
+                store.pushUpdate(b);
+                rebuild ||= b.time < tail;
+              }
+              lens.mark(
+                b,
+                !prev ? "recovered" : changed ? "corrected" : "historical",
+                false,
+              );
+            }
+            const end = rows.at(-1);
+            if (end && end.time + step > Date.now())
+              lens.mark(end, "provisional", false);
+            if (rebuild || first !== store.at(0)?.time) lens.resetStudies();
+            if (following) live(range.to - range.from);
+            invalidate();
           }
-          const end = rows.at(-1);
-          if (end && end.time + step > Date.now())
-            lens.mark(end, "provisional");
-          lens.resetStudies();
-          if (following) live(range.to - range.from);
-          invalidate();
-        }
+        },
       },
-    });
+      perf,
+    );
   }
   function setTimeframe(p: Timeframe) {
     alive();
@@ -560,7 +591,14 @@ export function createChart(
       g,
       range,
     }),
-    { invalidate, emit, view, recover: () => session?.recover(), tool: choose },
+    {
+      measure: (name, ms) => perf.measure(name, ms),
+      invalidate,
+      emit,
+      view,
+      recover: () => session?.recover(),
+      tool: choose,
+    },
   );
   button(top, "Theme", "◐", () => theme(dark ? "light" : "dark"));
   button(top, "Fullscreen", "⛶", fullscreen);
@@ -615,6 +653,11 @@ export function createChart(
     invalidate();
   });
   button(bottom, "Return to latest", "→ Latest", () => live());
+  function interact() {
+    perf.interact();
+  }
+  for (const type of ["pointermove", "pointerdown", "wheel", "keydown"])
+    over.canvas.addEventListener(type, interact, { passive: true });
   const unbind = pointers(over.canvas, {
     geometry: () => g,
     hover(p) {
@@ -708,9 +751,11 @@ export function createChart(
       visible,
       count: store.length,
       paints,
+      allFrames,
       duration,
       following,
       ...session?.stats(),
+      ...(includeIntegrity ? { performance: perf.summary() } : {}),
     }),
     destroy() {
       if (dead) return;
@@ -719,6 +764,8 @@ export function createChart(
       lens.clear();
       observer.disconnect();
       unbind();
+      for (const type of ["pointermove", "pointerdown", "wheel", "keydown"])
+        over.canvas.removeEventListener(type, interact);
       listeners.clear();
       store.clear();
       if (frame) win.cancelAnimationFrame(frame);

@@ -7,6 +7,14 @@ import {
 } from "../dist/core/index.js";
 import { synchronize } from "../dist/feeds/feed.js";
 import { plot } from "./performance.js";
+import { Samples } from "../dist/feeds/metrics.js";
+function text(el, value) {
+  if (typeof el === "string") el = get(el);
+  if (el.textContent !== value) el.textContent = value;
+}
+function attr(el, key, value) {
+  if (el.getAttribute(key) !== String(value)) el.setAttribute(key, value);
+}
 const colors = ["#ffbf63", "#86b6ff", "#52e1c2"];
 const names = ["BTC", "ETH", "SOL"];
 const get = (id) => document.getElementById(id);
@@ -31,8 +39,10 @@ function add(parent, tag, label, click) {
   return el;
 }
 export function markets(chart, feeds) {
-  const canvas = get("comparison").querySelector("canvas"),
+  const canvas = document.createElement("canvas"),
     period = get("window");
+  canvas.setAttribute("aria-label", "Normalized prices over time");
+  get("legend").before(canvas);
   const stores = names.map(() => new SeriesStore(310));
   let active,
     sessions = [],
@@ -75,58 +85,113 @@ export function markets(chart, feeds) {
       return b;
     });
   });
+  const analytics = new Samples();
+  let series = [],
+    matrix = [],
+    lastMinute,
+    windowSize,
+    updated = 0,
+    timer;
+  let dirty = true,
+    closedDirty = true;
+  function changed(closed) {
+    dirty = true;
+    closedDirty ||= closed;
+    const wait = 200 - (performance.now() - updated);
+    if (wait <= 0) schedule();
+    else
+      timer ??= setTimeout(() => {
+        timer = undefined;
+        schedule();
+      }, wait);
+  }
   function draw() {
     frame = undefined;
     if (!active) return;
     const end = bucket(feeds[active].clock?.() ?? Date.now(), 60000),
       minutes = Number(period.value);
-    const rows = stores.map((store, i) =>
-      states[i] === "connected" ? store.latest(310) : [],
-    );
-    const series = rows.map((r) => indexed(minuteWindow(r, end, minutes)));
-    const closed = rows.map((r) => minuteWindow(r, end - 60000, 60));
-    const { symbol } = chart.diagnostics();
-    get("stamp").textContent = active + " · " + utc(end);
-    get("cursor").textContent = utc(
-      end - (minutes - (slot ?? minutes)) * 60000,
-    );
-    get("notice").textContent = states
-      .map((s, i) => (s === "connected" ? "" : names[i] + " · " + s))
-      .filter(Boolean)
-      .join("   ");
+    const rollover = end !== lastMinute,
+      windowChanged = minutes !== windowSize;
+    const refresh =
+      (dirty && (timer == null || performance.now() - updated >= 200)) ||
+      windowChanged ||
+      rollover;
+    if (refresh) {
+      const start = performance.now();
+      const rows = stores.map((s, i) =>
+        states[i] === "connected"
+          ? s.range({ from: end - Math.max(61, minutes) * 60000, to: end })
+          : [],
+      );
+      series = rows.map((r) => indexed(minuteWindow(r, end, minutes)));
+      if (closedDirty || rollover) {
+        const closed = rows.map((r) => minuteWindow(r, end - 60000, 60));
+        matrix = names.map(() => []);
+        for (let i = 0; i < names.length; i++)
+          for (let j = i; j < names.length; j++)
+            matrix[i][j] = matrix[j][i] = returnCorrelation(
+              closed[i],
+              closed[j],
+            );
+      }
+      updated = performance.now();
+      analytics.add(updated - start);
+      lastMinute = end;
+      windowSize = minutes;
+      dirty = closedDirty = false;
+    }
+    // Finish geometry reads and canvas work before updating document text.
     plot(canvas, series, colors, selected, slot);
+    const { symbol } = chart.diagnostics();
+    text("stamp", active + " · " + utc(end));
+    text("cursor", utc(end - (minutes - (slot ?? minutes)) * 60000));
+    text(
+      "notice",
+      states
+        .map((s, i) => (s === "connected" ? "" : names[i] + " · " + s))
+        .filter(Boolean)
+        .join("   "),
+    );
     let coverage;
     names.forEach((name, i) => {
       const v = series[i].at(-1);
-      legend[i].setAttribute("aria-pressed", selected.has(i));
-      legend[i].textContent = name + " " + change(series[i][slot ?? minutes]);
-      tiles[i].lastChild.textContent = change(v);
-      tiles[i].setAttribute("aria-current", symbol === name + "/USD");
-      tiles[i].disabled = states[i] !== "connected";
-      tiles[i].title =
-        v == null
-          ? "Waiting for both endpoint prices"
-          : "Open " + name + "/USD";
-      if (v == null && states[i] === "connected")
-        tiles[i].lastChild.textContent = "Pending";
-      tint(tiles[i], v == null ? null : v - 100);
+      attr(legend[i], "aria-pressed", selected.has(i));
+      text(legend[i], name + " " + change(series[i][slot ?? minutes]));
+      attr(tiles[i], "aria-current", symbol === name + "/USD");
+      if (refresh) {
+        text(
+          tiles[i].lastChild,
+          v == null && states[i] === "connected" ? "Pending" : change(v),
+        );
+        tiles[i].disabled = states[i] !== "connected";
+        tiles[i].title =
+          v == null
+            ? "Waiting for both endpoint prices"
+            : "Open " + name + "/USD";
+        tint(tiles[i], v == null ? null : v - 100);
+      }
       cells[i].forEach((b, j) => {
-        const { value, count } = returnCorrelation(closed[i], closed[j]);
+        const { value, count } = matrix[i][j];
         const chosen =
           i !== j && selected.size === 2 && selected.has(i) && selected.has(j);
         if (chosen) coverage = count;
-        b.setAttribute("aria-pressed", chosen);
-        b.textContent = value == null ? "—" : value.toFixed(2);
-        b.title = count + "/60 aligned returns · 30 required, with variation";
-        tint(b, value);
+        attr(b, "aria-pressed", chosen);
+        if (refresh) {
+          text(b, value == null ? "—" : value.toFixed(2));
+          b.title = count + "/60 aligned returns · 30 required, with variation";
+          tint(b, value);
+        }
       });
     });
-    get("pairs").textContent =
+    text(
+      "pairs",
       coverage == null
         ? "Select a pair to compare"
-        : coverage + "/60 aligned returns · minimum 30";
+        : coverage + "/60 aligned returns · minimum 30",
+    );
   }
   function pointer(e) {
+    const previous = slot;
     slot = Math.round(
       +period.value *
         Math.max(
@@ -134,7 +199,7 @@ export function markets(chart, feeds) {
           Math.min(1, (e.offsetX - 4) / Math.max(1, canvas.clientWidth - 60)),
         ),
     );
-    schedule();
+    if (previous !== slot) schedule();
   }
   canvas.onpointermove = canvas.onpointerdown = pointer;
   canvas.onpointerleave = period.onchange = () => {
@@ -142,7 +207,8 @@ export function markets(chart, feeds) {
     schedule();
   };
   const clockTimer = setInterval(() => {
-    if (active === "Live") schedule();
+    if (active === "Live" && bucket(Date.now(), 60000) !== lastMinute)
+      changed(true);
   }, 1000);
   const observer = new ResizeObserver(schedule);
   observer.observe(canvas);
@@ -151,6 +217,9 @@ export function markets(chart, feeds) {
     sessions = [];
     stores.forEach((s) => s.clear());
     active = undefined;
+    dirty = closedDirty = true;
+    clearTimeout(timer);
+    timer = undefined;
   }
   function refresh() {
     const { source, connection } = chart.diagnostics();
@@ -176,6 +245,9 @@ export function markets(chart, feeds) {
       synchronize(feeds[source], names[i] + "/USD", "1m", {
         status(s) {
           states[i] = s;
+          clearTimeout(timer);
+          timer = undefined;
+          dirty = closedDirty = true;
           schedule();
         },
         lookup(time) {
@@ -185,11 +257,12 @@ export function markets(chart, feeds) {
         snapshot(rows, recover) {
           if (recover) rows.forEach((b) => store.pushUpdate(b));
           else store.setHistory(rows);
+          dirty = closedDirty = true;
           schedule();
         },
         update(b) {
           store.pushUpdate(b);
-          schedule();
+          changed(b.time !== lastMinute);
         },
       }),
     );
@@ -197,7 +270,7 @@ export function markets(chart, feeds) {
   }
   const off = chart.subscribe("connectionChanged", refresh);
   refresh();
-  return () => {
+  function dispose() {
     off();
     stop();
     clearInterval(clockTimer);
@@ -208,8 +281,19 @@ export function markets(chart, feeds) {
       canvas.onpointerleave =
       period.onchange =
         null;
+    canvas.width = canvas.height = 0;
+    canvas.remove();
     get("markets").hidden = true;
     for (const id of ["legend", "matrix", "activity"])
       get(id).replaceChildren();
+  }
+  return {
+    dispose,
+    summary: () => ({
+      comparisonMs: analytics.summary(),
+      queues: Object.fromEntries(
+        sessions.map((s, i) => [names[i], s.stats().queueDepth]),
+      ),
+    }),
   };
 }

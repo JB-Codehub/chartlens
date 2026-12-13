@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="preload" href="/api/health" as="fetch" crossorigin="anonymous" />
     <title>ChartLens · Crypto markets</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
@@ -44,7 +45,6 @@
           <article id="comparison">
             <h3>Relative performance</h3>
             <p>Indexed to 100 · <span id="cursor">Latest</span></p>
-            <canvas aria-label="Normalized prices over time"></canvas>
             <div id="legend"></div>
           </article>
           <article>
@@ -75,7 +75,37 @@
       </div>
       <button id="disconnect">Simulate disconnect</button
       ><button id="connect">Reconnect simulation</button>
-      <pre></pre>
+      <span id="faults"></span>
+      <h3>Stream performance</h3>
+      <p id="rate"></p>
+      <dl id="counters"></dl>
+      <h3>Browser receipt to draw · ms</h3>
+      <p>Latest event sampled each second. Gaps indicate no sample.</p>
+      <div id="latency"></div>
+      <div class="timing">
+        <table>
+          <thead>
+            <tr>
+              <th>Stage · ms</th>
+              <th>Samples</th>
+              <th>P50</th>
+              <th>P95</th>
+              <th>P99</th>
+              <th>Max</th>
+            </tr>
+          </thead>
+          <tbody id="timings"></tbody>
+        </table>
+      </div>
+      <p>
+        Each stage retains 256 samples. * Estimates use provider seconds and a
+        browser clock probe. Clock differences can produce negative values.
+        Simulation has no network stage.
+      </p>
+      <details>
+        <summary>Timing snapshot</summary>
+        <pre></pre>
+      </details>
     </details>
     <script type="module" src="./main.js"></script>
   </body>

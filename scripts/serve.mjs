@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
@@ -14,6 +15,8 @@ const hosted = Boolean(
 const port = Number(process.env.PORT || 4173),
   key = hosted ? undefined : process.env.TWELVE_DATA_API_KEY;
 const subscribe = stream(key);
+// Hosted assets are immutable for the lifetime of the container.
+const assets = new Map();
 const types = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -51,22 +54,37 @@ const server = createServer(async (req, res) => {
     if (path === "/api/health")
       return json({
         configured: !!key,
+        symbols,
         hosted,
         defaults: parameters(new URLSearchParams()),
+      });
+    if (path === "/api/performance" && !hosted)
+      return json({
+        ...subscribe.stats(),
+        downstream: wss.clients.size,
+        downstreamBufferedBytes: [...wss.clients].reduce(
+          (n, c) => n + c.bufferedAmount,
+          0,
+        ),
+        slowConsumers,
       });
     if (path === "/api/symbols") return json(symbols);
     if (path === "/api/history" && !hosted) {
       const abort = new AbortController();
       res.on("close", () => abort.abort());
       try {
-        return json(
-          await history(
-            parameters(q),
-            key,
-            abort.signal,
-            q.get("fresh") === "1",
-          ),
+        const started = performance.now();
+        const rows = await history(
+          parameters(q),
+          key,
+          abort.signal,
+          q.get("fresh") === "1",
         );
+        res.setHeader(
+          "Server-Timing",
+          "history;dur=" + (performance.now() - started).toFixed(2),
+        );
+        return json(rows);
       } catch (e) {
         return json(
           {
@@ -81,8 +99,26 @@ const server = createServer(async (req, res) => {
       !/^\/(demo|dist|examples)\/([\w-]+\/)*[\w-]+\.(html|js|css)$/.test(path)
     )
       throw Error();
+    const headers = { "Content-Type": types[extname(path)] };
+    if (
+      hosted &&
+      ["/demo/main.js", "/demo/styles.css", "/demo/index.html"].includes(path)
+    ) {
+      let asset = assets.get(path);
+      if (!asset) {
+        const file = await readFile("." + path);
+        asset = { file, gzip: gzipSync(file) };
+        assets.set(path, asset);
+      }
+      headers.Vary = "Accept-Encoding";
+      if (/\bgzip\b/.test(req.headers["accept-encoding"] ?? ""))
+        headers["Content-Encoding"] = "gzip";
+      res.writeHead(200, headers);
+      res.end(headers["Content-Encoding"] ? asset.gzip : asset.file);
+      return;
+    }
     const file = await readFile("." + path);
-    res.writeHead(200, { "Content-Type": types[extname(path)] });
+    res.writeHead(200, headers);
     res.end(file);
   } catch {
     res.writeHead(404);
@@ -90,7 +126,8 @@ const server = createServer(async (req, res) => {
   }
 });
 const wss = new WebSocketServer({ noServer: true, maxPayload: 512 });
-let upgrades = 0;
+let upgrades = 0,
+  slowConsumers = 0;
 setInterval(() => (upgrades = 0), 60000).unref();
 server.on("upgrade", (req, socket, head) => {
   if (hosted) return socket.destroy();
@@ -107,9 +144,33 @@ server.on("upgrade", (req, socket, head) => {
     )
       return socket.destroy();
     wss.handleUpgrade(req, socket, head, (ws) => {
+      // One timestamp echo per connection for an approximate clock offset.
+      ws.once("message", (data) => {
+        if (data.toString() === "clock" && ws.readyState === 1)
+          ws.send(
+            JSON.stringify({
+              clock: performance.timeOrigin + performance.now(),
+            }),
+          );
+      });
       const stop = subscribe(s, (msg) => {
-        if (ws.bufferedAmount > 65536) ws.terminate();
-        else if (ws.readyState === 1) ws.send(JSON.stringify(msg));
+        if (ws.readyState !== 1) return;
+        if (ws.bufferedAmount > 65536) {
+          slowConsumers++;
+          ws.terminate();
+          return;
+        }
+        if (msg.serverAt != null) {
+          const at = performance.now(),
+            sentAt = performance.timeOrigin + at;
+          ws.send(
+            JSON.stringify({
+              ...msg,
+              sentAt,
+              serverMs: at - (msg.serverAt - performance.timeOrigin),
+            }),
+          );
+        } else ws.send(JSON.stringify(msg));
       });
       ws.on("close", stop);
       ws.on("error", () => ws.terminate());

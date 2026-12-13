@@ -1,14 +1,18 @@
 import { createChart, proxyFeed } from "../dist/index.js";
 import { simulation } from "./simulation.js";
+import { sharedFeed } from "../dist/feeds/shared.js";
 const el = (id) => document.getElementById(id),
   sim = simulation();
-const symbols = await fetch("/api/symbols").then((r) => r.json());
 const config = await fetch("/api/health").then((r) => r.json());
+const symbols =
+  config.symbols ?? (await fetch("/api/symbols").then((r) => r.json()));
+const simulated = Object.assign(sharedFeed(sim), { clock: sim.clock });
 import { markets } from "./markets.js";
 const feeds = config.hosted
-  ? { Simulated: sim }
-  : { Simulated: sim, Live: proxyFeed() };
-let chart, timer, closeMarkets;
+  ? { Simulated: simulated }
+  : { Simulated: simulated, Live: proxyFeed() };
+import { diagnostics } from "./diagnostics.js";
+let chart, closeDiagnostics, cards;
 function create() {
   if (chart) return;
   chart = createChart(el("chart"), {
@@ -19,20 +23,14 @@ function create() {
     symbol: config.defaults?.symbol ?? symbols[0],
     feeds,
   });
-  closeMarkets = markets(chart, feeds);
-  timer = setInterval(() => {
-    if (document.querySelector("details").open)
-      document.querySelector("pre").textContent = JSON.stringify(
-        chart.diagnostics(true),
-        null,
-        2,
-      );
-  }, 500);
+  cards = markets(chart, feeds);
+  closeDiagnostics = diagnostics(chart, feeds, cards, config.hosted);
 }
 function destroy() {
-  clearInterval(timer);
-  closeMarkets?.();
-  closeMarkets = undefined;
+  closeDiagnostics?.();
+  closeDiagnostics = undefined;
+  cards?.dispose();
+  cards = undefined;
   el("mode").textContent = "Chart closed";
   chart?.destroy();
   chart = null;
@@ -53,7 +51,7 @@ for (const [kind, label] of Object.entries({
   const button = document.createElement("button");
   button.textContent = label;
   button.onclick = () => sim.inject(kind);
-  document.querySelector("pre").before(button);
+  el("faults").append(button);
 }
 window.addEventListener("pagehide", destroy);
 window.addEventListener("pageshow", (e) => {

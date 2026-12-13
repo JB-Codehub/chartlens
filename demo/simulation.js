@@ -1,11 +1,12 @@
 import { intervals, bucket } from "../dist/core/index.js";
+const instruments = {
+  "BTC/USD": [65000, 0],
+  "ETH/USD": [3200, 2],
+  "SOL/USD": [155, 4],
+  "BTC/EUR": [57000, 0],
+};
 function price(s, i) {
-  const [base, phase] = {
-    "BTC/USD": [65000, 0],
-    "ETH/USD": [3200, 2],
-    "SOL/USD": [155, 4],
-    "BTC/EUR": [57000, 0],
-  }[s];
+  const [base, phase] = instruments[s];
   return (
     base *
     (1 +
@@ -52,14 +53,23 @@ export function simulation() {
       const step = intervals[p],
         last = bucket(Math.min(now, end), step),
         rows = [];
-      for (
-        let t = last - (limit - 1) * step;
-        t <= Math.min(last + step - 1, now);
-        t += 60000
-      ) {
-        const i = t / 60000,
-          open = price(s, i - 1),
-          close = price(s, i);
+      // Freeze the cutoff before yielding. synchronize buffers later ticks.
+      const first = last - (limit - 1) * step,
+        cutoff = Math.min(last + step - 1, now);
+      let close = price(s, first / 60000 - 1),
+        slice = performance.now();
+      for (let t = first; t <= cutoff; t += 60000) {
+        if (
+          (t - first) % (2048 * 60000) === 0 &&
+          performance.now() - slice >= 5
+        ) {
+          if (globalThis.scheduler?.yield) await globalThis.scheduler.yield();
+          else await new Promise((r) => setTimeout(r, 0));
+          signal.throwIfAborted();
+          slice = performance.now();
+        }
+        const open = close;
+        close = price(s, t / 60000);
         const b = {
           time: bucket(t, step),
           open,

@@ -16,6 +16,18 @@ function validate(c: Candle): void {
 
 export class SeriesStore {
   #bars: Candle[] = [];
+  #gaps?: { step: number; count: number };
+  missing(step: number) {
+    if (this.#gaps?.step === step) return this.#gaps.count;
+    let count = 0;
+    for (let i = 1; i < this.#bars.length; i++)
+      count += Math.max(
+        0,
+        Math.round((this.#bars[i].time - this.#bars[i - 1].time) / step) - 1,
+      );
+    this.#gaps = { step, count };
+    return count;
+  }
   constructor(private readonly capacity = 10000) {
     if (!Number.isSafeInteger(capacity) || capacity < 1)
       throw new RangeError("Invalid capacity");
@@ -26,6 +38,7 @@ export class SeriesStore {
       validate(c);
       byTime.set(c.time, { ...c });
     }
+    this.#gaps = undefined;
     this.#bars = [...byTime.values()]
       .sort((a, b) => a.time - b.time)
       .slice(-this.capacity);
@@ -34,6 +47,28 @@ export class SeriesStore {
   pushUpdate(c: Candle): void {
     validate(c);
     const bars = this.#bars;
+    const tail = bars.at(-1);
+    if (tail?.time === c.time) {
+      bars[bars.length - 1] = { ...c };
+      return;
+    }
+    if (!tail || tail.time < c.time) {
+      if (this.#gaps && tail) {
+        const { step } = this.#gaps;
+        this.#gaps.count += Math.max(
+          0,
+          Math.round((c.time - tail.time) / step) - 1,
+        );
+        if (bars.length === this.capacity)
+          this.#gaps.count -= Math.max(
+            0,
+            Math.round(((bars[1] ?? c).time - bars[0].time) / step) - 1,
+          );
+      }
+      bars.push({ ...c });
+      if (bars.length > this.capacity) bars.shift();
+      return;
+    }
     let lo = 0,
       hi = bars.length;
     while (lo < hi) {
@@ -42,7 +77,10 @@ export class SeriesStore {
       else hi = mid;
     }
     if (bars[lo]?.time === c.time) bars[lo] = { ...c };
-    else bars.splice(lo, 0, { ...c });
+    else {
+      this.#gaps = undefined;
+      bars.splice(lo, 0, { ...c });
+    }
     if (bars.length > this.capacity)
       bars.splice(0, bars.length - this.capacity);
   }
@@ -80,6 +118,7 @@ export class SeriesStore {
     return !a ? b : !b || t - a.time <= b.time - t ? a : b;
   }
   clear(): void {
+    this.#gaps = undefined;
     this.#bars = [];
   }
 }

@@ -133,6 +133,9 @@ try {
       JSON.parse(document.querySelector("pre").textContent || "{}").duplicates >
       0,
   );
+  await page.locator("#latency canvas").first().waitFor();
+  assert.match(await page.locator("#timings").textContent(), /Receipt → draw/);
+  assert.match(await page.locator("#rate").textContent(), /BTC\/USD/);
   await page.click("#disconnect");
   assert.equal(await chart.locator("output").textContent(), "reconnecting");
   await page.click("#connect");
@@ -176,6 +179,7 @@ try {
     await page.click("summary");
   await page.click("#destroy");
   assert.equal(await chart.locator("canvas").count(), 0);
+  assert.equal(await page.locator("canvas").count(), 0);
   await page.click("#reset");
   await canvas.waitFor();
   await page.evaluate(async () => {

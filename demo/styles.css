@@ -242,3 +242,48 @@ pre {
     margin-top: 0;
   }
 }
+#latency {
+  overflow: hidden;
+  height: 160px;
+  margin-bottom: 18px;
+}
+details h3 {
+  margin-top: 20px;
+  color: #e5efff;
+}
+#rate {
+  white-space: pre-wrap;
+  color: var(--accent);
+}
+#counters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(166px, 1fr));
+  gap: 12px;
+}
+#counters dd {
+  margin: 3px 0;
+  font-size: 17px;
+  color: #e5efff;
+}
+.timing {
+  overflow-x: auto;
+}
+.timing table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  white-space: nowrap;
+  table-layout: fixed;
+  min-width: 540px;
+}
+.timing tr > * {
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.timing tr > *:first-child {
+  text-align: left;
+  width: 34%;
+}
+.timing th {
+  color: var(--accent);
+}

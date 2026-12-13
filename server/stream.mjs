@@ -8,6 +8,8 @@ export function stream(
       { handshakeTimeout: 10000, maxPayload: 65536 },
     ),
 ) {
+  const lastQuote = new Map();
+  let revision = 0;
   const groups = new Map(),
     active = new Set();
   let socket,
@@ -41,6 +43,7 @@ export function stream(
       }, 10000);
     });
     ws.on("message", (raw) => {
+      const received = performance.now();
       if (socket !== ws) return;
       let m;
       try {
@@ -74,10 +77,24 @@ export function stream(
         Number.isFinite(m.price) &&
         m.price > 0
       ) {
+        // This provider can reuse a timestamp across multiple price movements.
+        // A local run identifier preserves A → B → A while treating A → A as repeated.
+        const prev = lastQuote.get(m.symbol);
+        const eventId =
+          prev?.timestamp === m.timestamp && prev.price === m.price
+            ? prev.eventId
+            : "quote-" + ++revision;
+        lastQuote.set(m.symbol, {
+          price: m.price,
+          timestamp: m.timestamp,
+          eventId,
+        });
         tell(m.symbol, {
           symbol: m.symbol,
+          eventId,
           time: m.timestamp * 1000,
           price: m.price,
+          serverAt: performance.timeOrigin + received,
         });
       } else if (m.event === "error")
         for (const s of groups.keys())
@@ -88,6 +105,7 @@ export function stream(
       socket = null;
       clearInterval(beat);
       active.clear();
+      lastQuote.clear();
       if (groups.size) {
         retry = setTimeout(
           () => {
@@ -100,7 +118,7 @@ export function stream(
       }
     });
   }
-  return (s, cb) => {
+  function subscribe(s, cb) {
     if (!key) {
       cb({ error: "Missing server API key" });
       return () => {};
@@ -117,6 +135,7 @@ export function stream(
       if (!set.delete(cb) || set.size) return;
       groups.delete(s);
       active.delete(s);
+      lastQuote.delete(s);
       send("unsubscribe", s);
       if (!groups.size) {
         clearInterval(beat);
@@ -128,5 +147,11 @@ export function stream(
         attempt = 0;
       }
     };
-  };
+  }
+  subscribe.stats = () => ({
+    upstream: Number(socket?.readyState === 1),
+    upstreamBufferedBytes: socket?.bufferedAmount ?? 0,
+    subscriptions: active.size,
+  });
+  return subscribe;
 }

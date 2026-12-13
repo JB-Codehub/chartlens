@@ -1,3 +1,4 @@
+import { CandleAggregator } from "../dist/core/index.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
@@ -53,7 +54,24 @@ test("shared subscriptions, heartbeat, disconnect and rejection", (t) => {
       day_volume: 100,
     }),
   );
-  assert.deepEqual(messages[1], { symbol, time: 10000, price: 20 });
+  assert.ok(Number.isFinite(messages[1].serverAt));
+  assert.deepEqual(messages[1], {
+    symbol,
+    time: 10000,
+    price: 20,
+    serverAt: messages[1].serverAt,
+    eventId: "quote-1",
+  });
+  for (const price of [20, 21, 20])
+    socket.emit(
+      "message",
+      JSON.stringify({ event: "price", symbol, timestamp: 10, price }),
+    );
+  const agg = new CandleAggregator(symbol, 60000);
+  const closes = messages.slice(1).map((e) => agg.push(e)?.close);
+  assert.deepEqual(closes, [20, undefined, 21, 20]);
+  assert.equal(agg.duplicate, 1);
+  assert.equal(sub.stats().subscriptions, 1);
   t.mock.timers.tick(10000);
   stop2();
   socket.emit("close");

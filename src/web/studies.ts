@@ -3,6 +3,7 @@ import {
   type Sample,
   type Indicator,
   type SeriesStore,
+  type Candle,
 } from "../core/index.js";
 import { fmt, line, type Geometry } from "./canvas-renderer.js";
 type Tracker = {
@@ -34,10 +35,13 @@ export class Studies {
     s: SeriesStore,
     step: number,
     extra: number,
+    rows: readonly Candle[],
     offset: number,
+    measure: (ms: number) => void,
   ) {
     const { x, y, w, h } = g;
     for (const [name, tracker] of this.items) {
+      const started = performance.now();
       const { data, state } = tracker;
       for (let i = tracker.index; i < s.length; i++) {
         const b = s.at(i)!,
@@ -46,8 +50,9 @@ export class Studies {
         else data.delete(b.time);
       }
       tracker.index = Math.max(0, s.length - 1);
+      measure(performance.now() - started);
       const pane = lower.includes(name);
-      const rows = s.range(x.range);
+
       let min = name === "RSI" || name === "Volume" ? 0 : Infinity,
         max = name === "RSI" ? 100 : -Infinity;
       for (const b of rows) {

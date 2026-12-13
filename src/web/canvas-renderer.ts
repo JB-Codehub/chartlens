@@ -28,10 +28,8 @@ export function line(
 }
 export const stamp = (t: number) =>
   new Date(t).toISOString().slice(0, 16).replace("T", " ");
-export const fmt = (n: number) =>
-  Number(n.toPrecision(7)).toLocaleString("en-US", {
-    maximumFractionDigits: 10,
-  });
+const formatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 10 });
+export const fmt = (n: number) => formatter.format(Number(n.toPrecision(7)));
 const up = "#14baa0",
   down = "#f46572",
   blue = "#548aff";
@@ -124,7 +122,11 @@ export function render(
     const s = stamp(x.invert(u));
     c.fillStyle = fg;
     c.fillText(
-      range.to - range.from < 86400000 ? s.slice(11) : s.slice(5),
+      step < 60000
+        ? new Date(x.invert(u)).toISOString().slice(11, 19)
+        : range.to - range.from < 86400000
+          ? s.slice(11)
+          : s.slice(5),
       u,
       h + 17,
       100,
