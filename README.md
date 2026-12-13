@@ -6,6 +6,10 @@ A dependency-free TypeScript chart for static candles and live quotes. The optio
 
 The hosted build uses a shared simulation clock. One second advances one market minute. The Docker image runs without provider credentials. Live mode is available on loopback with your own Twelve Data key.
 
+## Check performance
+
+Open **Diagnostics & simulation tests** to inspect feed rates, queue depth, timing percentiles and the latency history chart. See the [production performance audit](docs/PERFORMANCE.md) for measurements and clock limitations.
+
 ## Compare USD markets
 
 Use **Compare markets** below the chart. The three views share one-minute BTC, ETH and SOL candles, independent of the main chart timeframe.
