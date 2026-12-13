@@ -2,6 +2,7 @@ import {
   SeriesStore,
   minuteWindow,
   indexed,
+  portfolioValues,
   returnCorrelation,
   bucket,
 } from "../dist/core/index.js";
@@ -43,6 +44,18 @@ export function markets(chart, feeds) {
     period = get("window");
   canvas.setAttribute("aria-label", "Normalized prices over time");
   get("legend").before(canvas);
+  const balanceCanvas = document.createElement("canvas");
+  balanceCanvas.setAttribute(
+    "aria-label",
+    "Portfolio value in USD over the selected period",
+  );
+  get("holdings").before(balanceCanvas);
+  const axes = [canvas, balanceCanvas].map((c) => {
+    const axis = document.createElement("div");
+    axis.className = "times";
+    c.after(axis);
+    return axis;
+  });
   const stores = names.map(() => new SeriesStore(310));
   let active,
     sessions = [],
@@ -50,7 +63,7 @@ export function markets(chart, feeds) {
     frame,
     slot,
     states = [];
-  for (const id of ["legend", "matrix", "activity"]) get(id).replaceChildren();
+  for (const id of ["legend", "matrix", "tiles"]) get(id).replaceChildren();
   function schedule() {
     frame ??= requestAnimationFrame(draw);
   }
@@ -63,7 +76,7 @@ export function markets(chart, feeds) {
     return b;
   });
   const tiles = names.map((name) => {
-    const b = add("activity", "button", name + "/USD", () => {
+    const b = add("tiles", "button", name + "/USD", () => {
       chart.setSymbol(name + "/USD");
       get("chart-tab").click();
     });
@@ -76,15 +89,27 @@ export function markets(chart, feeds) {
     return names.map((other, j) => {
       const b = add("matrix", "button", "—", () => {
         selected = new Set([i, j]);
-        schedule();
-        if (innerWidth <= 1000)
-          get("comparison").scrollIntoView({ block: "center" });
+        get("compare-tab").click();
       });
       b.setAttribute("aria-label", "Compare " + name + " and " + other);
       b.disabled = i === j;
       return b;
     });
   });
+  const inputs = [...get("holdings").querySelectorAll("input")];
+
+  const usd = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+  });
+  let basket = [];
+  function recalculate() {
+    dirty = true;
+    clearTimeout(timer);
+    timer = undefined;
+    schedule();
+  }
+  for (const input of inputs) input.oninput = recalculate;
   const analytics = new Samples();
   let series = [],
     matrix = [],
@@ -107,7 +132,7 @@ export function markets(chart, feeds) {
   }
   function draw() {
     frame = undefined;
-    if (!active) return;
+    if (!active || !visible) return;
     const end = bucket(feeds[active].clock?.() ?? Date.now(), 60000),
       minutes = Number(period.value);
     const rollover = end !== lastMinute,
@@ -116,15 +141,31 @@ export function markets(chart, feeds) {
       (dirty && (timer == null || performance.now() - updated >= 200)) ||
       windowChanged ||
       rollover;
+    if (visible === "correlation" && !closedDirty && !rollover) return;
     if (refresh) {
       const start = performance.now();
       const rows = stores.map((s, i) =>
         states[i] === "connected"
-          ? s.range({ from: end - Math.max(61, minutes) * 60000, to: end })
+          ? s.range({
+              from: end - (visible === "correlation" ? 61 : minutes) * 60000,
+              to: end,
+            })
           : [],
       );
-      series = rows.map((r) => indexed(minuteWindow(r, end, minutes)));
-      if (closedDirty || rollover) {
+
+      if (visible === "portfolio") {
+        const units = inputs.map((i) => i.valueAsNumber);
+        basket = inputs.every(
+          (i) => i.validity.valid && Number.isFinite(i.valueAsNumber),
+        )
+          ? portfolioValues(
+              rows.map((r) => minuteWindow(r, end, minutes)),
+              units,
+            )
+          : [];
+      } else if (visible !== "correlation") {
+        series = rows.map((r) => indexed(minuteWindow(r, end, minutes)));
+      } else {
         const closed = rows.map((r) => minuteWindow(r, end - 60000, 60));
         matrix = names.map(() => []);
         for (let i = 0; i < names.length; i++)
@@ -141,10 +182,27 @@ export function markets(chart, feeds) {
       dirty = closedDirty = false;
     }
     // Finish geometry reads and canvas work before updating document text.
-    plot(canvas, series, colors, selected, slot);
-    const { symbol } = chart.diagnostics();
+
+    if (visible === "compare") plot(canvas, series, colors, selected, slot);
+    if (visible === "portfolio")
+      plot(balanceCanvas, [basket], ["#57debf"], new Set([0]), undefined, true);
+
+    if (visible === "compare" || visible === "portfolio") {
+      const axis = axes[visible === "compare" ? 0 : 1];
+      const label = utc(end - minutes * 60000) + " – " + utc(end);
+      if (axis.dataset.label !== label) {
+        axis.dataset.label = label;
+        axis.replaceChildren(
+          ...[end - minutes * 60000, end].map((t) => {
+            const span = document.createElement("span");
+            text(span, utc(t));
+            return span;
+          }),
+        );
+      }
+    }
     text("stamp", active + " · " + utc(end));
-    text("cursor", utc(end - (minutes - (slot ?? minutes)) * 60000));
+
     text(
       "notice",
       states
@@ -152,13 +210,42 @@ export function markets(chart, feeds) {
         .filter(Boolean)
         .join("   "),
     );
-    let coverage;
-    names.forEach((name, i) => {
-      const v = series[i].at(-1);
-      attr(legend[i], "aria-pressed", selected.has(i));
-      text(legend[i], name + " " + change(series[i][slot ?? minutes]));
-      attr(tiles[i], "aria-current", symbol === name + "/USD");
-      if (refresh) {
+
+    if (visible === "portfolio") {
+      const first = basket[0],
+        last = basket.at(-1);
+      text("balance", last == null ? "—" : usd.format(last));
+      text(
+        "gain",
+        !basket.length
+          ? "Enter a quantity from 0 to 1,000,000 for each asset"
+          : last == null || first == null
+            ? "Waiting for aligned quotes"
+            : first === 0
+              ? "No holdings"
+              : usd.format(last - first) +
+                " (" +
+                change((last / first) * 100) +
+                ") over " +
+                minutes +
+                " min",
+      );
+      return;
+    }
+    if (visible === "compare") {
+      text("cursor", utc(end - (minutes - (slot ?? minutes)) * 60000));
+      names.forEach((name, i) => {
+        attr(legend[i], "aria-pressed", selected.has(i));
+        text(legend[i], name + " " + change(series[i][slot ?? minutes]));
+      });
+      return;
+    }
+    if (visible === "activity") {
+      const { symbol } = chart.diagnostics();
+      names.forEach((name, i) => {
+        const v = series[i].at(-1);
+        attr(tiles[i], "aria-current", symbol === name + "/USD");
+
         text(
           tiles[i].lastChild,
           v == null && states[i] === "connected" ? "Pending" : change(v),
@@ -169,12 +256,17 @@ export function markets(chart, feeds) {
             ? "Waiting for both endpoint prices"
             : "Open " + name + "/USD";
         tint(tiles[i], v == null ? null : v - 100);
-      }
+      });
+      return;
+    }
+    let coverage;
+    names.forEach((name, i) => {
       cells[i].forEach((b, j) => {
         const { value, count } = matrix[i][j];
         const chosen =
           i !== j && selected.size === 2 && selected.has(i) && selected.has(j);
         if (chosen) coverage = count;
+        b.setAttribute("aria-description", count + "/60 aligned returns");
         attr(b, "aria-pressed", chosen);
         if (refresh) {
           text(b, value == null ? "—" : value.toFixed(2));
@@ -215,6 +307,7 @@ export function markets(chart, feeds) {
   }, 1000);
   const observer = new ResizeObserver(schedule);
   observer.observe(canvas);
+  observer.observe(balanceCanvas);
   function stop() {
     sessions.forEach((s) => s.stop());
     sessions = [];
@@ -235,7 +328,8 @@ export function markets(chart, feeds) {
           ? "Simulated · WebSocket"
           : "Simulated · 1 min / sec";
     const paused = connection === "paused" || /^Replay/.test(connection);
-    get("markets").hidden = paused;
+    get("markets").hidden = !visible || paused;
+    get("paused").hidden = !visible || !paused;
     if (!visible || paused) {
       stop();
       return;
@@ -278,6 +372,10 @@ export function markets(chart, feeds) {
   refresh();
   function dispose() {
     off();
+    for (const input of inputs) input.oninput = null;
+    balanceCanvas.width = 0;
+    balanceCanvas.remove();
+    get("paused").hidden = true;
     stop();
     clearInterval(clockTimer);
     observer.disconnect();
@@ -289,13 +387,19 @@ export function markets(chart, feeds) {
         null;
     canvas.width = canvas.height = 0;
     canvas.remove();
+    axes.forEach((a) => a.remove());
     get("markets").hidden = true;
-    for (const id of ["legend", "matrix", "activity"])
-      get(id).replaceChildren();
+    for (const id of ["legend", "matrix", "tiles"]) get(id).replaceChildren();
   }
   return {
     dispose,
     display(show) {
+      if (visible !== show) {
+        slot = undefined;
+        dirty = closedDirty = true;
+        clearTimeout(timer);
+        timer = undefined;
+      }
       visible = show;
       refresh();
     },

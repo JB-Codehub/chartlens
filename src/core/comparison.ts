@@ -74,3 +74,27 @@ export function returnCorrelation(
       : null;
   return { count, value };
 }
+
+// All series use the same minute slots. An unheld asset cannot create a gap.
+export function portfolioValues(
+  prices: readonly (readonly Sample[])[],
+  units: readonly number[],
+): Sample[] {
+  if (
+    !prices.length ||
+    prices.length !== units.length ||
+    prices.some((p) => p.length !== prices[0].length) ||
+    units.some((n) => !Number.isFinite(n) || n < 0)
+  )
+    throw RangeError("Invalid portfolio");
+  return prices[0].map((_, t) => {
+    let total = 0;
+    for (let i = 0; i < units.length; i++) {
+      if (!units[i]) continue;
+      const v = prices[i][t];
+      if (v == null || !Number.isFinite(v) || v <= 0) return null;
+      total += v * units[i];
+    }
+    return Number.isFinite(total) ? total : null;
+  });
+}

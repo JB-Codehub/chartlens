@@ -1,4 +1,4 @@
-export function plot(canvas, series, colors, selected, slot) {
+export function plot(canvas, series, colors, selected, slot, dollars = false) {
   const ctx = canvas.getContext("2d"),
     w = canvas.clientWidth,
     h = canvas.clientHeight,
@@ -16,19 +16,34 @@ export function plot(canvas, series, colors, selected, slot) {
   const values = series.flatMap((s, i) =>
     selected.has(i) ? s.filter((v) => v != null) : [],
   );
-  const extent = Math.max(0.1, ...values.map((v) => Math.abs(v - 100))) * 1.08;
-  const x = (i) => 4 + ((w - 60) * i) / (series[0].length - 1),
-    y = (v) => h / 2 - ((v - 100) * (h / 2 - 12)) / extent;
+
+  const center =
+    dollars && values.length
+      ? (Math.max(...values) + Math.min(...values)) / 2
+      : dollars
+        ? 0
+        : 100;
+  const extent =
+    Math.max(dollars ? 0.01 : 0.1, ...values.map((v) => Math.abs(v - center))) *
+    1.08;
+  const pad = dollars ? 108 : 60;
+  const x = (i) => 4 + ((w - pad) * i) / (series[0].length - 1),
+    y = (v) => h / 2 - ((v - center) * (h / 2 - 12)) / extent;
   ctx.font = "11px system-ui";
   ctx.fillStyle = "#99abc4";
   ctx.textBaseline = "middle";
-  for (const v of [100 - extent, 100, 100 + extent]) {
-    ctx.strokeStyle = v === 100 ? "#475c75" : "#223146";
+  for (const v of [center - extent, center, center + extent]) {
+    ctx.strokeStyle = v === center ? "#475c75" : "#223146";
     ctx.beginPath();
     ctx.moveTo(0, y(v));
-    ctx.lineTo(w - 50, y(v));
+    ctx.lineTo(w - pad + 10, y(v));
     ctx.stroke();
-    ctx.fillText(v.toFixed(2), w - 45, y(v));
+    ctx.fillText(
+      (dollars ? "$" : "") + v.toFixed(2),
+      w - pad + 15,
+      y(v),
+      pad - 16,
+    );
   }
   if (slot != null) {
     ctx.beginPath();

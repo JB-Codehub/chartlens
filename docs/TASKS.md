@@ -23,3 +23,9 @@ Prioritize exchange/session semantics before adding stock symbols. Exercise long
 1. Verified aligned returns and shared subscription lifecycle in the Node suite.
 2. Linked comparison, correlation and activity. Checked desktop and emulated mobile interaction.
 3. Verified hosted simulation isolation and local live mode. Recorded the walkthrough and updated benchmarks.
+
+## Five live views
+1. Keep price navigation and the chart picker. Add keyboard and URL navigation for the four multi-asset views.
+2. Share bounded histories across market tabs and compute only the visible analysis. Test missing prices and portfolio edits.
+3. Verify browser interaction, switching cost, socket counts, cleanup and hosted build.
+Local Chrome verification passed for all three steps. Run node tests/tabs.mjs against a local demo on port 4173 or set DEMO_URL for a hosted check.

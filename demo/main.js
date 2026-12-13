@@ -27,7 +27,7 @@ function create() {
   });
   cards = markets(chart, feeds);
   closeDiagnostics = diagnostics(chart, feeds, cards, config.hosted);
-  display(location.hash === "#gallery" || location.hash === "#markets");
+  display(current());
   function faults() {
     const enabled = chart.diagnostics().source === "Simulated";
     for (const b of document.querySelectorAll(
@@ -65,50 +65,62 @@ for (const [kind, label] of Object.entries({
   button.onclick = () => sim.inject(kind);
   el("faults").append(button);
 }
-function display(gallery) {
-  for (const [id, selected] of [
-    ["chart-tab", !gallery],
-    ["gallery-tab", gallery],
-  ]) {
-    const tab = el(id);
+
+const tabs = [...document.querySelectorAll("nav [role=tab]")];
+const ids = tabs.map((t) => t.id.slice(0, -4));
+function current() {
+  const id = location.hash.slice(1);
+  return ids.includes(id)
+    ? id
+    : ["gallery", "markets"].includes(id)
+      ? "compare"
+      : "chart";
+}
+function display(id) {
+  for (const [i, tab] of tabs.entries()) {
+    const selected = ids[i] === id;
     tab.tabIndex = selected ? 0 : -1;
     tab.setAttribute("aria-selected", String(selected));
+    el(tab.getAttribute("aria-controls")).hidden = !selected;
   }
-  el("workspace").hidden = gallery;
-  el("gallery").hidden = !gallery;
-  chart?.setRenderingEnabled(!gallery);
-  cards?.display(gallery);
+  el("window").hidden = id === "correlation";
+  chart?.setRenderingEnabled(id === "chart");
+  cards?.display(id === "chart" ? null : id);
 }
-function openView(gallery) {
+function openView(id) {
   if (!chart) create();
-  history.replaceState(null, "", gallery ? "#gallery" : "#chart");
-  display(gallery);
+  history.replaceState(null, "", "#" + id);
+  display(id);
+  el(id + "-tab").focus({ preventScroll: true });
   scrollTo(0, 0);
 }
-el("chart-tab").onclick = () => openView(false);
-el("gallery-tab").onclick = () => openView(true);
-document.querySelector('a[href="#gallery"]').onclick = (e) => {
-  e.preventDefault();
-  openView(true);
-  el("gallery-tab").focus();
-};
+tabs.forEach((tab, i) => (tab.onclick = () => openView(ids[i])));
 document.querySelector("nav").onkeydown = (e) => {
-  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+  const i = tabs.indexOf(e.target),
+    n = tabs.length;
+  const next = {
+    ArrowLeft: (i + n - 1) % n,
+    ArrowRight: (i + 1) % n,
+    Home: 0,
+    End: n - 1,
+  }[e.key];
+  if (next === undefined) return;
   e.preventDefault();
-  const gallery = e.key === "End" || (e.key !== "Home" && el("gallery").hidden);
-  openView(gallery);
-  el(gallery ? "gallery-tab" : "chart-tab").focus();
+  openView(ids[next]);
+};
+el("picker").onclick = () => {
+  el("views").hidden = !el("views").hidden;
+  el("picker").setAttribute("aria-expanded", String(!el("views").hidden));
+  if (!el("views").hidden) el("views").scrollIntoView({ block: "nearest" });
 };
 for (const b of document.querySelectorAll("[data-kind]"))
   b.onclick = () => {
     if (!chart) create();
     chart.setSeries({ type: b.dataset.kind });
-    openView(false);
-    el("chart-tab").focus();
+    el("picker").click();
+    openView("chart");
   };
-window.addEventListener("hashchange", () =>
-  display(location.hash === "#gallery"),
-);
+window.addEventListener("hashchange", () => display(current()));
 window.addEventListener("pagehide", destroy);
 window.addEventListener("pageshow", (e) => {
   if (e.persisted) create();

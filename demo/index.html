@@ -28,17 +28,45 @@
           role="tab"
           aria-controls="workspace"
           aria-selected="true"
+          tabindex="0"
         >
-          Chart
+          Price
         </button>
         <button
-          id="gallery-tab"
+          id="compare-tab"
           role="tab"
-          aria-controls="gallery"
+          aria-controls="compare"
           aria-selected="false"
           tabindex="-1"
         >
-          All charts
+          Compare
+        </button>
+        <button
+          id="correlation-tab"
+          role="tab"
+          aria-controls="correlation"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          Correlation
+        </button>
+        <button
+          id="activity-tab"
+          role="tab"
+          aria-controls="activity"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          Activity
+        </button>
+        <button
+          id="portfolio-tab"
+          role="tab"
+          aria-controls="portfolio"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          Portfolio
         </button>
       </nav>
       <small id="mode"></small>
@@ -48,20 +76,11 @@
         <div id="chart"></div>
         <div class="strip">
           <span>Drag to pan · Scroll to zoom · Shift + drag to analyze</span
-          ><a href="#gallery">Compare markets →</a>
+          ><button id="picker" aria-expanded="false" aria-controls="views">
+            Chart types
+          </button>
         </div>
-      </section>
-      <section
-        id="gallery"
-        role="tabpanel"
-        aria-labelledby="gallery-tab"
-        hidden
-      >
-        <div class="strip">
-          <h2>Price views</h2>
-          <small>Choose a view to open it in the chart</small>
-        </div>
-        <div id="views">
+        <div id="views" hidden>
           <button data-kind="candlestick">
             <svg viewBox="0 0 84 32">
               <path d="M8 12v19M25 5v19M42 8v19M59 2v20M76 0v19" />
@@ -99,38 +118,103 @@
             >
           </button>
         </div>
-        <section id="markets" aria-label="USD markets">
-          <div class="strip">
-            <h2>USD markets</h2>
-            <small id="stamp"></small
-            ><select id="window" aria-label="Comparison period">
-              <option value="15">15 min</option>
-              <option value="30">30 min</option>
-              <option value="60" selected>1 hour</option>
-              <option value="240">4 hours</option>
-            </select>
-          </div>
-          <div id="cards">
-            <article id="comparison">
-              <h3>Relative performance</h3>
-              <p>Indexed to 100 · <span id="cursor">Latest</span></p>
-              <div id="legend"></div>
-            </article>
-            <article>
-              <h3>Return correlation</h3>
-              <p>60 completed minutes · Pearson</p>
-              <div id="matrix"></div>
-              <small id="pairs">Select a pair to compare</small>
-            </article>
-            <article>
-              <h3>Market activity</h3>
-              <p>Change over the selected period</p>
-              <div id="activity"></div>
-            </article>
-          </div>
-          <p id="notice" role="status"></p>
-        </section>
       </section>
+      <section id="markets" hidden aria-label="USD markets">
+        <div class="strip">
+          <h2>USD markets</h2>
+          <small id="stamp"></small
+          ><select id="window" aria-label="Comparison period">
+            <option value="15">15 min</option>
+            <option value="30">30 min</option>
+            <option value="60" selected>1 hour</option>
+            <option value="240">4 hours</option>
+          </select>
+        </div>
+        <div id="cards">
+          <article
+            role="tabpanel"
+            aria-labelledby="compare-tab"
+            id="compare"
+            hidden
+          >
+            <h3>Relative performance</h3>
+            <p>
+              Compare returns from the same starting value of 100. Select a
+              symbol to hide its line. · <span id="cursor">Latest</span>
+            </p>
+            <div id="legend"></div>
+          </article>
+          <article
+            role="tabpanel"
+            aria-labelledby="correlation-tab"
+            id="correlation"
+            hidden
+          >
+            <h3>Return correlation</h3>
+            <p>
+              Pearson correlation over 60 completed minutes. Select a pair to
+              compare prices.
+            </p>
+            <div id="matrix"></div>
+            <small id="pairs">Select a pair to compare</small>
+          </article>
+          <article
+            role="tabpanel"
+            aria-labelledby="activity-tab"
+            id="activity"
+            hidden
+          >
+            <h3>Market activity</h3>
+            <p>
+              See gains and losses over the selected period. Select an asset to
+              inspect its price.
+            </p>
+            <div id="tiles"></div>
+          </article>
+          <article
+            role="tabpanel"
+            aria-labelledby="portfolio-tab"
+            id="portfolio"
+            hidden
+          >
+            <h3>Portfolio value</h3>
+            <p>
+              Track a hypothetical basket in USD. Edit quantities to see how the
+              same holdings would have performed.
+            </p>
+            <div class="valuation">
+              <strong id="balance">—</strong> <span id="gain"></span>
+            </div>
+
+            <div id="holdings">
+              <label
+                >BTC
+                <input
+                  type="number"
+                  min="0"
+                  max="1000000"
+                  step="any"
+                  value="0.1" /></label
+              ><label
+                >ETH
+                <input
+                  type="number"
+                  min="0"
+                  max="1000000"
+                  step="any"
+                  value="1" /></label
+              ><label
+                >SOL
+                <input type="number" min="0" max="1000000" step="any" value="5"
+              /></label>
+            </div>
+          </article>
+        </div>
+        <p id="notice" role="status"></p>
+      </section>
+      <p id="paused" hidden>
+        Market analysis paused. Resume the feed or exit replay in Price.
+      </p>
     </main>
     <details>
       <summary>Diagnostics &amp; simulation tests</summary>

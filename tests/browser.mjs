@@ -37,16 +37,17 @@ try {
     chart.getByRole("button", { name, exact: true }).click();
   assert.equal((await page.request.get(url + "/.env")).status(), 404);
   assert.equal(await chart.locator("output").textContent(), "connected");
-  assert.equal(await page.locator("#gallery").isVisible(), false);
-  await page.click("#gallery-tab");
+  assert.equal(await page.locator("#markets").isVisible(), false);
+  assert.equal(await page.getByRole("tab").count(), 5);
   for (const type of ["line", "area", "ohlc", "candlestick"]) {
+    await page.click("#picker");
     await page.locator('[data-kind="' + type + '"]').click();
     assert.equal(
       await chart.getByLabel("Series", { exact: true }).inputValue(),
       type,
     );
-    await page.click("#gallery-tab");
   }
+  await page.click("#activity-tab");
   await page.waitForFunction(
     () =>
       document.querySelectorAll("#activity strong").length === 3 &&
@@ -55,12 +56,22 @@ try {
       ),
   );
   await page.locator("#window").selectOption("30");
+  await page.click("#correlation-tab");
   await page.getByRole("button", { name: "Compare BTC and ETH" }).click();
   await page.waitForFunction(
     () => document.querySelectorAll("#legend [aria-pressed=true]").length === 2,
   );
-  assert.match(await page.locator("#pairs").textContent(), /60\/60/);
+  await page.locator("#compare").waitFor();
   await page.locator("#legend button").last().click();
+
+  await page.click("#portfolio-tab");
+  await page.waitForFunction(() =>
+    document.querySelector("#balance").textContent.includes("$"),
+  );
+  for (const i of await page.locator("#holdings input").all())
+    await i.fill("0");
+  await page.getByText("$0.00", { exact: true }).waitFor();
+  await page.locator("#portfolio-tab").press("ArrowLeft");
   await page.locator("#activity button").last().click();
   assert.equal(
     await chart.getByLabel("Symbol", { exact: true }).inputValue(),

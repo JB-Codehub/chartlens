@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   indexed,
+  portfolioValues,
   minuteWindow,
   returnCorrelation,
 } from "../dist/core/index.js";
@@ -34,4 +35,16 @@ test("Pearson uses adjacent aligned returns and rejects flat or short samples", 
     null,
   );
   assert.throws(() => returnCorrelation(a, []));
+});
+
+test("basket requires quotes only for held assets", () => {
+  const p = [
+    [2, null, 4],
+    [5, 6, null],
+  ];
+  assert.deepEqual(portfolioValues(p, [2, 1]), [9, null, null]);
+  assert.deepEqual(portfolioValues(p, [2, 0]), [4, null, 8]);
+  assert.deepEqual(portfolioValues(p, [0, 0]), [0, 0, 0]);
+  assert.throws(() => portfolioValues(p, [-1, 0]));
+  assert.throws(() => portfolioValues(p, [NaN, 0]));
 });
