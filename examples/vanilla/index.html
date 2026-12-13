@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><title>ChartLens embed</title>
+  <div id="chart" style="height: 85vh"></div>
+  <script type="module">
+    import { createChart } from "../../dist/index.js";
+    const chart = createChart(document.querySelector("#chart"), {
+      toolbar: true,
+    });
+    chart.setHistory(
+      Array.from({ length: 60 }, (_, i) => ({
+        time: 1700000040000 + i * 60000,
+        open: 10,
+        high: 11,
+        low: 9,
+        close: 10 + Math.sin(i),
+      })),
+    );
+    chart.addIndicator("EMA", { period: 9 });
+    addEventListener("pagehide", () => chart.destroy(), { once: true });
+  </script>
+</html>

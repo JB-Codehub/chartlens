@@ -1,0 +1,28 @@
+# Architecture and calculations
+
+## Ownership
+
+The public ESM entry exports chart and feed contracts. The core has no DOM lib or runtime packages. The web controller wires each SeriesStore to its own shadow root, Canvas contexts, viewport, overlays and interaction listeners. CSS is shadow-scoped. Changes mark the main plot dirty or request an overlay frame. A close preview is separate from committed indicator state. Corrections, history replacement, retention eviction and prepends invalidate that state. The navigator samples a separate overview. A dense plot combines same-pixel candle envelopes during drawing. Analytics read retained bars.
+
+The browser owns Pointer Events and maps screen coordinates through inverse scales. Calendar time grows to the right, price increases upward. Wheel zoom scales the distance of each time boundary to the cursor by the same factor. A locked price domain is independent of time. Native gestures outside the plot are unaffected. Cleanup cancels timers, frames, captures, pending history and subscriptions, disconnects ResizeObserver, clears retained data, releases Canvas backing stores and removes owned DOM. The host owns its container and any external feed resources.
+
+## Market state
+
+1. Connect the optional feed before requesting a snapshot. Buffer at most 2,048 quotes. The demo defaults to deterministic simulation.
+2. Validate ascending history in the provider, use a bounded sorted copy in the chart, and apply queued observations. The provider has no per-trade watermark here. Closed history wins over overlapping older ticks. Seed the final candle from history, update extrema and apply the latest tick close as provisional. An event that predates the latest historical close inside the active bucket can still be ambiguous.
+3. Floor UTC milliseconds to a fixed interval for continuously traded crypto. Order by timestamp then optional sequence. Deduplicate by identifier, sequence or timestamp/price/size within the last 8,192 identities. Distinct equal observations may collapse without IDs. The aggregator keeps 512 buckets of ordering metadata. Earlier observations can affect extrema and open. A seed fixes the original open. Omit volume when any constituent lacks reliable size. Ignore cumulative daily provider volume.
+4. Retain the chart on disconnect. The server shares upstream subscriptions, sends ten-second heartbeats, backs off with jitter and resubscribes. The client detects a quiet connection and requests fresh overlapping history on reacknowledgement. The controller marks new or changed bars and preserves historical view coordinates. A fresh overlap covers the configured history limit. Large outages or rejected requests can leave gaps. Recover fetches the latest overlap only.
+5. Explicit date navigation and approaching the left edge request bounded pages. One page is requested per trigger. Gaps are unknown observations. Long ranges may exceed a page or retention. The demo uses elapsed time, including gaps. It does not infer a network outage from an empty interval.
+
+## Analytics
+
+* For aligned inclusive starts, expected count equals floor((last − first) / interval) + 1. Coverage is available count divided by expected, capped at one. Duration includes the final interval. Missing observations are neither zero returns nor synthetic candles.
+* Change is last close minus first open. Percent change divides by first open. The price header compares each candle's close to its own open. Range spread is maximum high minus minimum low. Largest candle means largest individual high minus low. Up, down and doji compare close with open exactly.
+* Drawdown is the largest fractional decline from a positive running close peak. Volatility is population standard deviation of adjacent simple close returns times 100, omitting noncontiguous pairs and zero denominators. Both are intended for positive market prices. Sum volume only when every included bar supplies it.
+* SMA is arithmetic mean. EMA starts at SMA and advances by 2/(period+1) times the innovation. Bollinger uses two population standard deviations either side of SMA. RSI uses Wilder gains and losses with flat value 50. ATR smooths true range with Wilder weights after arithmetic seeding. MACD uses EMA12 minus EMA26 and EMA9 signal. Bar VWAP weights typical price (high + low + close)/3 by reported volume since the first retained bar of a UTC day. Incomplete volume suppresses the result until reset. These studies use observed bars and do not fill gaps.
+* Threshold crossings compare consecutive closes. A break compares close to the highest high or lowest low of the preceding N contiguous completed bars. Rolling movement compares close with N bars ago. Cooldown applies per event name in an evaluation. The default UI window is 20 bars. Visible markers are recomputed with lookback, while Browse events scans retained history on demand and keeps at most 500 results. Events are descriptive and may change as data arrives.
+* Swing levels are the most recent strict local high and low against two neighbors on each side within the view, excluding its last candle. Two subsequent completed bars are needed to confirm a level. Drawings use UTC and price coordinates.
+
+## Boundaries
+
+The loopback server serves a restricted static file pattern and validates host, origin, symbol, interval and limits. The API key stays in server environment and the authenticated provider connection. Local access controls are not user authentication. Do not deploy this demo publicly. Client-side data, Canvas, private fields and minification cannot hide prices from someone controlling the browser. Export only where licensing permits. See [decisions](decisions/) for conceptual alternatives.

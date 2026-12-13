@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ChartLens · Market explorer</title>
+    <style>
+      body {
+        margin: auto;
+        padding: 0 3vw;
+        background: #070e1a;
+        color: #e5edff;
+        font: 14px system-ui;
+        max-width: 1600px;
+      }
+      header,
+      footer {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 16px 0;
+      }
+      h1 {
+        margin: 0;
+        font-size: 21px;
+        letter-spacing: -0.7px;
+      }
+      span {
+        color: #97aac6;
+      }
+      header svg {
+        color: #3ed4b0;
+      }
+      #chart {
+        height: clamp(410px, 77dvh, 1080px);
+        border: 1px solid #263650;
+        border-radius: 13px;
+        overflow: hidden;
+      }
+      button {
+        border: 1px solid #293a53;
+        border-radius: 7px;
+        color: inherit;
+        cursor: pointer;
+        padding: 8px;
+        background: #111e32;
+      }
+      button:hover {
+        background: #1c3051;
+      }
+      details {
+        color: #adbeda;
+      }
+      pre {
+        white-space: pre-wrap;
+      }
+      @media (max-width: 600px) {
+        body {
+          padding: 0 6px;
+        }
+        header,
+        footer {
+          gap: 6px;
+        }
+        header span {
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <svg
+        viewBox="0 0 32 32"
+        width="30"
+        height="30"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.6"
+      >
+        <circle cx="13" cy="13" r="11" />
+        <path d="M21 21l9 9M6 16l5-6 4 4 5-6" />
+      </svg>
+      <h1>ChartLens</h1>
+      <span>Crypto markets &nbsp; / &nbsp; UTC</span>
+    </header>
+    <div id="chart"></div>
+    <footer>
+      <button id="start">Restart feed</button><button id="stop">Pause</button
+      ><button id="destroy">Destroy chart</button
+      ><button id="reset">Create chart</button
+      ><span>Drag to pan · Scroll to zoom · Shift + drag to analyze</span>
+    </footer>
+    <details>
+      <summary>Diagnostics & simulation tests</summary>
+      <p>
+        Fault injection runs only in Simulated mode. One simulated minute
+        advances every second.
+      </p>
+      <button id="disconnect">Simulate disconnect</button
+      ><button id="connect">Reconnect simulation</button>
+      <pre></pre>
+    </details>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
